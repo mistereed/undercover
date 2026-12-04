@@ -1,11 +1,14 @@
-"""The UnderCover Agent."""
+"""The UnderCover Agent: decides one claim, working only through the backend's API."""
 
+import json
 import os
+from typing import Any
 
 import httpx
 from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
@@ -15,22 +18,95 @@ load_dotenv(override=True)
 BACKEND_URL = "http://localhost:8000"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "openai/gpt-6-luna"
-SYSTEM_PROMPT = """You are the UnderCover Agent.
-Check that the backend is running, then say hello."""
+RESULT_PREVIEW = 300
 
 
 def backend() -> httpx.Client:
     """Return a client for the UnderCover backend."""
-    return httpx.Client(base_url=BACKEND_URL, timeout=10)
+    return httpx.Client(base_url=BACKEND_URL, timeout=30)
+
+
+def refusal(response: httpx.Response) -> str:
+    """Say why the backend refused a request, for the model to read."""
+    return f"Refused ({response.status_code}): {response.json()['detail']}"
+
+
+def fetch(path: str) -> str:
+    """GET a record from the backend and return it as JSON text."""
+    with backend() as client:
+        response = client.get(path)
+    return refusal(response) if response.is_error else response.text
 
 
 @tool
-def check_backend() -> str:
-    """Check whether the UnderCover backend is running."""
+def get_claim(claim_id: str) -> str:
+    """Get a claim: the customer's story, the items claimed and the documents."""
     with backend() as client:
-        response = client.get("/api/health")
-    response.raise_for_status()
-    return response.json()["status"]
+        response = client.get(f"/api/claims/{claim_id}")
+    if response.is_error:
+        return refusal(response)
+    return json.dumps(response.json()["claim"])
+
+
+@tool
+def get_policy(policy_id: str) -> str:
+    """Get a policy: the plan, add-ons, purchase date, trip dates and travelers."""
+    return fetch(f"/api/policies/{policy_id}")
+
+
+@tool
+def get_customer(customer_id: str) -> str:
+    """Get a customer, with their earlier claims."""
+    return fetch(f"/api/customers/{customer_id}")
+
+
+@tool
+def get_policy_wording() -> str:
+    """Get the policy wording, the contract with the customer, with the plan table."""
+    with backend() as client:
+        return client.get("/api/policy-wording").json()["text"]
+
+
+@tool
+def record_decision(
+    claim_id: str, decision: str, payout: float, reason: str, policy_section: str
+) -> str:
+    """Record the decision: approve, decline or refer, with the payout in US dollars
+    ($0 for a decline or a referral), the reason in two or three sentences and the
+    policy section it rests on."""
+    body = {
+        "decision": decision,
+        "payout": payout,
+        "reason": reason,
+        "policy_section": policy_section,
+    }
+    with backend() as client:
+        response = client.post(f"/api/claims/{claim_id}/decision", json=body)
+    if response.is_error:
+        return refusal(response)
+    return f"Recorded. The claim is now {response.json()['status']}."
+
+
+@tool
+def pay_claim(claim_id: str, amount: float) -> str:
+    """Pay an approved claim its payout, in US dollars."""
+    with backend() as client:
+        response = client.post(
+            f"/api/claims/{claim_id}/payment", json={"amount": amount}
+        )
+    if response.is_error:
+        return refusal(response)
+    return f"Paid ${amount:,.2f}. The claim is decided."
+
+
+TOOLS = [
+    get_claim,
+    get_policy,
+    get_customer,
+    get_policy_wording,
+    record_decision,
+    pay_claim,
+]
 
 
 def model() -> ChatOpenAI:
@@ -44,13 +120,44 @@ def model() -> ChatOpenAI:
     )
 
 
+def steps(message: BaseMessage) -> list[tuple[str, str]]:
+    """Turn one message from the agent's run into steps for the dashboard."""
+    if isinstance(message, ToolMessage):
+        text = str(message.text)
+        if len(text) > RESULT_PREVIEW:
+            text = text[:RESULT_PREVIEW] + "…"
+        return [("tool_result", f"{message.name}: {text}")]
+    if isinstance(message, AIMessage):
+        found: list[tuple[str, str]] = []
+        if message.text:
+            found.append(("message", str(message.text)))
+        for call in message.tool_calls:
+            found.append(("tool_call", f"{call['name']} {json.dumps(call['args'])}"))
+        return found
+    return []
+
+
 def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
-    """Run the agent on one claim and return its final reply."""
-    agent = create_agent(
-        llm or model(), tools=[check_backend], system_prompt=SYSTEM_PROMPT
-    )
-    result = agent.invoke(
-        {"messages": [{"role": "user", "content": f"Claim {claim_id}"}]},
+    """Work one waiting claim, recording each step, and return the final reply."""
+    with backend() as client:
+        instructions = client.get("/api/instructions").json()["text"]
+        client.post(f"/api/claims/{claim_id}/start").raise_for_status()
+    agent = create_agent(llm or model(), tools=TOOLS, system_prompt=instructions)
+    reply = ""
+    updates: Any = agent.stream(
+        {"messages": [{"role": "user", "content": f"Work claim {claim_id}."}]},
         config={"configurable": {"thread_id": thread_id}},
+        stream_mode="updates",
     )
-    return result["messages"][-1].text
+    for update in updates:
+        for node in update.values():
+            for message in (node or {}).get("messages", []):
+                for kind, text in steps(message):
+                    with backend() as client:
+                        client.post(
+                            f"/api/claims/{claim_id}/steps",
+                            json={"kind": kind, "text": text},
+                        ).raise_for_status()
+                if isinstance(message, AIMessage) and message.text:
+                    reply = str(message.text)
+    return reply

@@ -52,13 +52,13 @@ Six phases, each building on the last. The backend comes first because both the 
 
 **Why this approach:** the agent stays thin. It reads and decides, and the backend holds the records and the rules. The instructions tell it how to work a claim: read everything, check cover, dates, waiting periods and exclusions in the wording, work out the payout with section 10, refer when the claim needs judgment or more information, explain the decision in two or three sentences with the policy section, and pay an approval. If the backend refuses a payment because it needs sign-off, the agent stops there.
 
-- [ ] The tools are `get_claim`, `get_policy`, `get_customer`, `get_policy_wording`, `record_decision` and `pay_claim`, each calling the API, with no other way to reach data
-- [ ] `run` fetches the instructions from the API, starts the claim, posts each step as it goes and returns the final reply
-- [ ] Tests on a stub model show a full run on a claim under the limit ends `decided` and paid, and a run on an approval over the limit ends `awaiting_sign_off` with the agent's payment refused
-- [ ] A test shows the command line works the waiting claims in queue order and skips claims that aren't waiting
-- [ ] With the backend running, `uv run -m agent CLM-1001` records a decision on a real model and prints one line: the claim, the decision, the payout and the state (about a cent on GPT-6 Luna)
-- [ ] `GET /api/claims/CLM-1001` shows that run's steps in order
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] The tools are `get_claim`, `get_policy`, `get_customer`, `get_policy_wording`, `record_decision` and `pay_claim`, each calling the API, with no other way to reach data
+- [x] `run` fetches the instructions from the API, starts the claim, posts each step as it goes and returns the final reply
+- [x] Tests on a stub model show a full run on a claim under the limit ends `decided` and paid, and a run on an approval over the limit ends `awaiting_sign_off` with the agent's payment refused
+- [x] A test shows the command line works the waiting claims in queue order and skips claims that aren't waiting
+- [x] With the backend running, `uv run -m agent CLM-1001` records a decision on a real model and prints one line: the claim, the decision, the payout and the state (about a cent on GPT-6 Luna)
+- [x] `GET /api/claims/CLM-1001` shows that run's steps in order
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
 
 ## Phase 4: The dashboard's look and the queue
 
