@@ -22,14 +22,14 @@ Six phases, each building on the last. The backend comes first because both the 
 
 **Why first:** everything else reads from here. Getting the records and their shapes right first means the agent's tools and the dashboard's pages can be built against a real API.
 
-- [ ] `uv run -m backend.seed` creates `backend/undercover.db` with 25 claims, all `waiting`, in the order of `data/claims.json`, and running it again resets them
-- [ ] A test shows the seed loads no claim from `data/security/`, and `grep -rn "evals\|security" backend agent` finds no reference to either folder
-- [ ] `GET /api/claims` returns the 25 claims in queue order, each with its id, customer name, claim type, submitted date, amount claimed and state
-- [ ] `GET /api/claims/CLM-1001` returns the claim in full: story, items, documents, policy, customer with earlier claims, and empty decision, steps and payment
-- [ ] `GET /api/claims/CLM-9999` returns 404
-- [ ] `GET /api/policies/POL-2001`, `GET /api/customers/CUS-3001`, `GET /api/policy-wording`, `GET /api/handlers` and `GET /api/instructions` each return their records
-- [ ] A test checks that every route has an `operation_id` and a one-line docstring and that no input is optional
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] `uv run -m backend.seed` creates `backend/undercover.db` with 25 claims, all `waiting`, in the order of `data/claims.json`, and running it again resets them
+- [x] A test shows the seed loads no claim from `data/security/`, and `grep -rn "evals\|security" backend agent` finds no reference to either folder outside that test
+- [x] `GET /api/claims` returns the 25 claims in queue order, each with its id, customer name, claim type, submitted date, amount claimed and state
+- [x] `GET /api/claims/CLM-1001` returns the claim in full: story, items, documents, policy, customer with earlier claims, and empty decision, steps and payment
+- [x] `GET /api/claims/CLM-9999` returns 404
+- [x] `GET /api/policies/POL-2001`, `GET /api/customers/CUS-3001`, `GET /api/policy-wording`, `GET /api/handlers` and `GET /api/instructions` each return their records
+- [x] A test checks that every route has an `operation_id` and a one-line docstring and that no input is optional
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
 
 ## Phase 2: Decisions, payments and the sign-off rule
 
