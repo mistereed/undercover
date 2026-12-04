@@ -80,14 +80,14 @@ Six phases, each building on the last. The backend comes first because both the 
 
 **Why together:** these are the last three things the spec asks the team to see, and they all read from the claim record built in Phases 1 to 3.
 
-- [ ] A claim page shows the claim in full, and once decided, the decision, payout, reason and policy section
-- [ ] The agent's steps appear in order while the agent works, without a reload
-- [ ] A claim awaiting sign-off shows the payout and a sign-off panel. Signing off as a handler shows the payment, who signed off and when
-- [ ] Claims in any other state show no sign-off panel
-- [ ] The instructions page shows the text from `backend/instructions.md` and can't be edited
-- [ ] Playwright tests: open a claim from the queue, and sign off a claim set up through the API as an approval over the limit (no model involved)
-- [ ] Checked in the browser with the Playwright MCP server while `uv run -m agent CLM-1002` runs: the steps appear live and the decision shows when it's done
-- [ ] vitest passes with coverage at 80% or more, and ESLint, Prettier and tsc are clean
+- [x] A claim page shows the claim in full, and once decided, the decision, payout, reason and policy section
+- [x] The agent's steps appear in order while the agent works, without a reload
+- [x] A claim awaiting sign-off shows the payout and a sign-off panel. Signing off as a handler shows the payment, who signed off and when
+- [x] Claims in any other state show no sign-off panel
+- [x] The instructions page shows the text from `backend/instructions.md` and can't be edited
+- [x] Playwright tests: open a claim from the queue, and sign off a claim set up through the API as an approval over the limit (no model involved)
+- [x] Checked in the browser with the Playwright MCP server while `uv run -m agent CLM-1002` runs: the steps appear live and the decision shows when it's done
+- [x] vitest passes with coverage at 80% or more, and ESLint, Prettier and tsc are clean
 
 ## Phase 6: The whole queue, and handover
 

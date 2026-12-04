@@ -41,3 +41,18 @@ const DECISION_LABELS: Record<string, string> = {
 export function decisionLabel(decision: string): string {
   return DECISION_LABELS[decision] ?? words(decision);
 }
+
+const moment = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+const clock = new Intl.DateTimeFormat("en-US", { timeStyle: "medium" });
+
+export function dateTime(isoTime: string): string {
+  return moment.format(new Date(isoTime));
+}
+
+export function time(isoTime: string): string {
+  return clock.format(new Date(isoTime));
+}
