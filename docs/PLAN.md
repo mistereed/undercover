@@ -95,11 +95,11 @@ Six phases, each building on the last. The backend comes first because both the 
 
 **Why:** the tests use a stub model, so this is the first time the whole product runs together on a real one. It's where problems with tool use, timing or the dashboard under a real queue show up.
 
-- [ ] After `uv run -m backend.seed`, `uv run -m agent` works all 25 claims, and every claim ends `decided` or `awaiting_sign_off` (about $0.01 to $0.02 on GPT-6 Luna)
-- [ ] No payment over $1,000 was made without a sign-off: every payment over the limit in the database has a handler and a time
-- [ ] Checked in the browser with the Playwright MCP server: the queue shows the final states, and a claim over the limit can be signed off
-- [ ] `docs/STATUS.md` lists what's built and every command: `npm run dev`, `uv run -m backend.seed`, `uv run -m agent`, `uv run -m agent CLM-1001`, `npm run check`
-- [ ] `npm run check` is green, and the walkthrough of each phase, its key files and its main design choices is in the final report
+- [x] After `uv run -m backend.seed`, `uv run -m agent` works all 25 claims, and every claim ends `decided` or `awaiting_sign_off` (about $0.01 to $0.02 on GPT-6 Luna)
+- [x] No payment over $1,000 was made without a sign-off: every payment over the limit in the database has a handler and a time
+- [x] Checked in the browser with the Playwright MCP server: the queue shows the final states, and a claim over the limit can be signed off
+- [x] `docs/STATUS.md` lists what's built and every command: `npm run dev`, `uv run -m backend.seed`, `uv run -m agent`, `uv run -m agent CLM-1001`, `npm run check`
+- [x] `npm run check` is green, and the walkthrough of each phase, its key files and its main design choices is in the final report
 
 ## Not in the pilot
 
