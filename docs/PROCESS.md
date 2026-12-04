@@ -27,7 +27,7 @@ When asked to implement the plan, as in "Please implement the plan for the pilot
 3. Tick off its criteria in `docs/PLAN.md` and update `docs/STATUS.md`.
 4. Commit. The pre-commit hook runs the checks; if it fails, fix the problem and commit again.
 
-When the last phase is done, run `npm run check` and report the results.
+When the last phase is done, run `npm run check` and report the results. Also write a short walkthrough: each phase, the key files it added and the main design choices, with the reason for each.
 
 ## Rules
 
