@@ -16,7 +16,6 @@ def seed() -> None:
     """Create the tables and load the queue, policies, customers and handlers."""
     conn = db.connect()
     with conn:
-        conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(db.SCHEMA)
         conn.executemany(
             "INSERT INTO customers VALUES (?, ?, ?)",

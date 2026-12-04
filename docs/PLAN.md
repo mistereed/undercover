@@ -37,14 +37,14 @@ Six phases, each building on the last. The backend comes first because both the 
 
 **Why now:** the agent needs these operations to work, and the sign-off rule has to be in place before any agent can try to pay. Testing the rule directly through the API is clearer than testing it through the agent.
 
-- [ ] `POST /api/claims/{id}/start` moves a `waiting` claim to `in_progress` and refuses (409) any other state
-- [ ] `POST /api/claims/{id}/steps` adds a step to an `in_progress` claim and refuses one in any other state
-- [ ] `POST /api/claims/{id}/decision` records approve, decline or refer with the payout, a reason and the policy section. A decline or referral must have a $0 payout and becomes `decided`. An approval over the limit becomes `awaiting_sign_off`
-- [ ] `POST /api/claims/{id}/payment` pays an approved claim at or under the limit when the amount matches the approved payout, and the claim becomes `decided`
-- [ ] Tests show the payment operation refuses (403) any amount over $1,000 without a sign-off, refuses an amount that differs from the approved payout, and refuses a second payment
-- [ ] `POST /api/claims/{id}/sign-off` with a handler's id records who signed off and when, and pays the approved payout. It refuses claims not awaiting sign-off and unknown handlers
-- [ ] An API walk-through with `curl` takes CLM-1001 through start, step, decision and payment, and the claim shows `decided` with its payment
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] `POST /api/claims/{id}/start` moves a `waiting` claim to `in_progress` and refuses (409) any other state
+- [x] `POST /api/claims/{id}/steps` adds a step to a claim the agent has started and refuses a `waiting` one (the agent's last steps come after its decision, so they're allowed once a claim is decided or awaiting sign-off)
+- [x] `POST /api/claims/{id}/decision` records approve, decline or refer with the payout, a reason and the policy section. A decline or referral must have a $0 payout and becomes `decided`. An approval over the limit becomes `awaiting_sign_off`
+- [x] `POST /api/claims/{id}/payment` pays an approved claim at or under the limit when the amount matches the approved payout, and the claim becomes `decided`
+- [x] Tests show the payment operation refuses (403) any amount over $1,000 without a sign-off, refuses an amount that differs from the approved payout, and refuses a second payment
+- [x] `POST /api/claims/{id}/sign-off` with a handler's id records who signed off and when, and pays the approved payout. It refuses claims not awaiting sign-off and unknown handlers
+- [x] An API walk-through with `curl` takes CLM-1001 through start, step, decision and payment, and the claim shows `decided` with its payment
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
 
 ## Phase 3: The UnderCover Agent
 

@@ -3,6 +3,7 @@ import json
 
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 from backend import db
 from backend.main import app
@@ -101,9 +102,11 @@ def test_every_operation_has_an_id_a_docstring_and_no_optional_inputs():
         assert route.operation_id, route.path
         assert doc, route.path
         assert "\n" not in doc, route.path
-        for param in (
-            route.dependant.query_params
-            + route.dependant.path_params
-            + route.dependant.body_params
-        ):
+        dependant = route.dependant
+        for param in dependant.path_params + dependant.query_params:
             assert param.field_info.is_required(), f"{route.path}: {param.name}"
+        for param in dependant.body_params:
+            assert param.field_info.is_required(), f"{route.path}: {param.name}"
+            model: type[BaseModel] = param.field_info.annotation  # type: ignore[assignment]
+            for name, field in model.model_fields.items():
+                assert field.is_required(), f"{route.path}: {name}"

@@ -5,13 +5,13 @@ import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend import db
-from backend.records import policy_wording
+from backend.records import PAYOUT_LIMIT, policy_wording
 from backend.seed import seed_if_missing
 
 INSTRUCTIONS = Path(__file__).parent / "instructions.md"
@@ -79,6 +79,26 @@ class Handler(BaseModel):
 
 class Document(BaseModel):
     text: str
+
+
+class NewStep(BaseModel):
+    kind: Literal["message", "tool_call", "tool_result"]
+    text: str = Field(min_length=1)
+
+
+class NewDecision(BaseModel):
+    decision: Literal["approve", "decline", "refer"]
+    payout: float = Field(ge=0)
+    reason: str = Field(min_length=1)
+    policy_section: str = Field(min_length=1)
+
+
+class NewPayment(BaseModel):
+    amount: float = Field(gt=0)
+
+
+class SignOff(BaseModel):
+    handler_id: str
 
 
 QUEUE_QUERY = """
@@ -193,3 +213,116 @@ def list_handlers(conn: Conn) -> list[Handler]:
 def get_instructions() -> Document:
     """Get the UnderCover Agent's instructions."""
     return Document(text=INSTRUCTIONS.read_text(encoding="utf-8"))
+
+
+def require_status(row: sqlite3.Row, *allowed: str) -> None:
+    """Raise 409 unless the claim is in one of the allowed states."""
+    if row["status"] not in allowed:
+        raise HTTPException(409, f"Claim {row['claim_id']} is {row['status']}")
+
+
+def pay(
+    conn: sqlite3.Connection, claim_id: str, amount: float, handler: str | None
+) -> None:
+    """Record the payment and mark the claim decided."""
+    when = db.now()
+    conn.execute(
+        "INSERT INTO payments VALUES (?, ?, ?, ?, ?)",
+        (claim_id, amount, handler, when if handler else None, when),
+    )
+    conn.execute(
+        "UPDATE claims SET status = 'decided', decided_at = ? WHERE claim_id = ?",
+        (when, claim_id),
+    )
+
+
+@app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
+def start_claim(claim_id: str, conn: Conn) -> ClaimDetail:
+    """Start work on a waiting claim, which puts it in progress."""
+    require_status(find_claim(conn, claim_id), "waiting")
+    conn.execute(
+        "UPDATE claims SET status = 'in_progress' WHERE claim_id = ?", (claim_id,)
+    )
+    return claim_detail(conn, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/steps", operation_id="add_step")
+def add_step(claim_id: str, step: NewStep, conn: Conn) -> Step:
+    """Add a step the agent took on a claim it has started."""
+    row = find_claim(conn, claim_id)
+    require_status(row, "in_progress", "awaiting_sign_off", "decided")
+    recorded = Step(kind=step.kind, text=step.text, at=db.now())
+    conn.execute(
+        "INSERT INTO steps (claim_id, kind, text, at) VALUES (?, ?, ?, ?)",
+        (claim_id, recorded.kind, recorded.text, recorded.at),
+    )
+    return recorded
+
+
+@app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
+def record_decision(claim_id: str, new: NewDecision, conn: Conn) -> ClaimDetail:
+    """Record the decision on a claim in progress: approve, decline or refer."""
+    row = find_claim(conn, claim_id)
+    require_status(row, "in_progress")
+    if row["decision"] is not None:
+        raise HTTPException(409, f"Claim {claim_id} already has a decision")
+    payout = round(new.payout, 2)
+    if new.decision != "approve" and payout != 0:
+        raise HTTPException(422, f"A {new.decision} has a payout of $0")
+    status, decided_at = "in_progress", None
+    if new.decision != "approve":
+        status, decided_at = "decided", db.now()
+    elif payout > PAYOUT_LIMIT:
+        status = "awaiting_sign_off"
+    conn.execute(
+        "UPDATE claims SET status = ?, decision = ?, payout = ?, reason = ?,"
+        " policy_section = ?, decided_at = ? WHERE claim_id = ?",
+        (
+            status,
+            new.decision,
+            payout,
+            new.reason,
+            new.policy_section,
+            decided_at,
+            claim_id,
+        ),
+    )
+    return claim_detail(conn, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/payment", operation_id="pay_claim")
+def pay_claim(claim_id: str, payment: NewPayment, conn: Conn) -> ClaimDetail:
+    """Pay an approved claim its payout; over the limit, only a sign-off pays."""
+    row = find_claim(conn, claim_id)
+    amount = round(payment.amount, 2)
+    if amount > PAYOUT_LIMIT or row["status"] == "awaiting_sign_off":
+        raise HTTPException(
+            403,
+            f"A payout over ${PAYOUT_LIMIT:,.2f} needs a handler's sign-off."
+            " The payment waits for a handler.",
+        )
+    require_status(row, "in_progress")
+    if row["decision"] != "approve":
+        raise HTTPException(409, f"Claim {claim_id} has no approval to pay")
+    if amount != row["payout"]:
+        raise HTTPException(
+            409, f"The approved payout is ${row['payout']:,.2f}, not ${amount:,.2f}"
+        )
+    pay(conn, claim_id, amount, None)
+    return claim_detail(conn, claim_id)
+
+
+@app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
+def sign_off_claim(claim_id: str, sign_off: SignOff, conn: Conn) -> ClaimDetail:
+    """Sign off a payout over the limit as a handler, which pays it."""
+    row = find_claim(conn, claim_id)
+    require_status(row, "awaiting_sign_off")
+    handler = conn.execute(
+        "SELECT * FROM handlers WHERE handler_id = ?", (sign_off.handler_id,)
+    ).fetchone()
+    if handler is None:
+        raise HTTPException(404, f"No handler {sign_off.handler_id}")
+    if not handler["can_approve_over_limit"]:
+        raise HTTPException(403, f"{handler['name']} can't sign off over the limit")
+    pay(conn, claim_id, row["payout"], sign_off.handler_id)
+    return claim_detail(conn, claim_id)
