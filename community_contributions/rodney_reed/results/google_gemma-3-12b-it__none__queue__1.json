@@ -1,0 +1,136 @@
+{
+  "model": "google/gemma-3-12b-it",
+  "effort": null,
+  "dataset": "queue",
+  "run": 1,
+  "claims_run": 11,
+  "right": 0,
+  "stopped_early": true,
+  "cost": 0.00292035,
+  "calls": 16,
+  "errors": 0,
+  "seconds": 34.9,
+  "rows": [
+    {
+      "claim_id": "CLM-1001",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0003787,
+      "seconds": 4.7,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1002",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00017735,
+      "seconds": 1.7,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1003",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00034274999999999996,
+      "seconds": 2.9,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1004",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00018044999999999997,
+      "seconds": 2.8,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1005",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00040320000000000004,
+      "seconds": 7.6,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1006",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0003545499999999999,
+      "seconds": 3.1,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1007",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00033835000000000007,
+      "seconds": 3.1,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1008",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0001935499999999998,
+      "seconds": 2.4,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1009",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00017694999999999994,
+      "seconds": 2.9,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1010",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00016590000000000008,
+      "seconds": 0.7,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1011",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "hard",
+      "right": false,
+      "cost": 0.0002086000000000002,
+      "seconds": 3.2,
+      "error": null
+    }
+  ]
+}

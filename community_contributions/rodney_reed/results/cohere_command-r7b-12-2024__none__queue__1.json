@@ -1,0 +1,180 @@
+{
+  "model": "cohere/command-r7b-12-2024",
+  "effort": null,
+  "dataset": "queue",
+  "run": 1,
+  "claims_run": 15,
+  "right": 4,
+  "stopped_early": true,
+  "cost": 0.005885287500000001,
+  "calls": 45,
+  "errors": 0,
+  "seconds": 114.5,
+  "rows": [
+    {
+      "claim_id": "CLM-1001",
+      "decision": "approve",
+      "payout": 420.0,
+      "rationale": "The policy is a premium plan. The trip delay waiting period is 6 hours and the maximum payout is $800. The customer's claim is valid as the flight was delayed by more than 6 hours. The customer has provided all the necessary documents.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.00038493749999999997,
+      "seconds": 6.7,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1002",
+      "decision": "approve",
+      "payout": 1150.0,
+      "rationale": "The policy covers the claim. The customer reported the loss at the airport before leaving the baggage hall. The airline searched for three weeks before declaring it lost. The airline has paid $400 in compensation. The customer is claiming for the suitcase and its contents. The customer has receipts for everything except the shirts and the toiletry kit. The deductible does not apply. The maximum payout is $1500. The customer is claiming $1150. The customer is entitled to the full amount claimed.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0004005374999999999,
+      "seconds": 7.2,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1003",
+      "decision": "approve",
+      "payout": 3800.0,
+      "rationale": "The customer has a premium plan, which covers emergency medical treatment up to $100,000. The customer's claim is for $3800, which is less than the maximum. The customer's story and the documents provided are consistent. The customer's wrist was fractured after a fall, and the treatment provided was necessary and covered by the policy.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00036615,
+      "seconds": 6.5,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1004",
+      "decision": "approve",
+      "payout": 186.0,
+      "rationale": "The policy covers the claim and the required documents are attached. The claim is for $186, which is the total of the amounts claimed for the dress and underwear and the toiletries. The policy's maximum for Baggage Delay is $800, and the per-item limit is $300. The claim is for $186, which is less than the per-item limit, and the claim is for essential clothing and toiletries bought while waiting for the delayed bag, which is covered by the policy. The carrier's report confirms that the bag was delayed, and the receipts confirm the amounts spent. The claim is approved and the amount claimed is the payout.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.00038441250000000016,
+      "seconds": 8.2,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1005",
+      "decision": "approve",
+      "payout": 243.0,
+      "rationale": "The customer's incident is covered by section 6 of the policy, which states that the insurer will pay the replacement fees, the photos, and reasonable local travel to the embassy or consulate, up to the plan's maximum. The customer has provided all the required documents.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.00038786250000000006,
+      "seconds": 6.5,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1006",
+      "decision": "approve",
+      "payout": 425.0,
+      "rationale": "The customer has the First plan, which has a maximum of $250,000 for emergency medical. The claim is for $425.00, which is below the maximum. The deductible is $0, so I will not need to deduct this. The customer was hit by a falling coconut, which is covered by the policy. The customer has provided all the required documents.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.0003857250000000004,
+      "seconds": 7.6,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1007",
+      "decision": "approve",
+      "payout": 1099.0,
+      "rationale": "The customer has the Economy plan. The policy wording covers the claim and the required documents are attached. The customer dropped their phone in the shower at their hotel in Stockholm on July 13. The phone was playing music and the customer was singing along. The customer knocked the phone off the shelf and it landed screen down in about an inch of water. The phone was left in the water for longer than it should have been because the customer had shampoo in their eyes. A repair shop looked at the phone the next day and said the liquid damage was too extensive to repair. The customer is claiming the cost of the replacement phone, which was $1,099. The deductible does not apply to the other benefits. The per-item limit applies to every item. A pair or a set, such as a pair of shoes, a suit or a camera with its lens, counts as one item. The customer's carrier has not paid them for the same loss. The customer reported the theft to the local police within 24 hours and the customer has a copy of the police report. The customer has also provided a receipt for the replacement phone. The customer's claim is therefore approved and the payout is $1,099.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00037027499999999977,
+      "seconds": 7.9,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1008",
+      "decision": "approve",
+      "payout": 2440.0,
+      "rationale": "The customer's farmhouse was lifted off its foundation and declared uninhabitable by the county. The customer canceled the trip on June 16. The airline gave the customer a $200 credit and nothing else was refundable. The policy covers trip cancellation due to severe weather or a natural disaster that stops the carrier's service for 24 hours or more. The customer's claim is therefore approved and the payout is $2440.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0004041750000000001,
+      "seconds": 7.0,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1009",
+      "decision": "approve",
+      "payout": 980.0,
+      "rationale": "The customer's claim is for the theft of a camera, which is an electronic item. The 'electronics_plus' add-on increases the per-item limit to $1,200, so the customer's claim is within the limit. The customer's plan is 'premium', so the maximum for the 'Baggage and Personal Effects' benefit is $3,000. The customer has provided a police report and a purchase receipt, which are the required documents. The deductible is $50, which is taken off the payout. The payout is $980.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0003950249999999998,
+      "seconds": 9.2,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1010",
+      "decision": "approve",
+      "payout": 1350.0,
+      "rationale": "The customer has the Premium plan, which has a maximum of $250,000 for emergency medical. The deductible is $0, so I will not deduct this from the amount claimed. The incident took place on 21 June 2026, which is within the trip dates of 19 June 2026 to 22 June 2026. The emergency medical benefit covers necessary treatment of a sudden sickness or injury during the covered trip. The customer's claim is for emergency dental treatment for a missing front tooth, which is a sudden injury. The policy does not cover pre-existing conditions, but the customer is a dentist and the extraction is consistent with his own technique.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0004256999999999998,
+      "seconds": 13.9,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1011",
+      "decision": "approve",
+      "payout": 1950.0,
+      "rationale": "The customer's claim is for baggage delay. The policy covers this, and the customer has provided all the required documents. The customer's premium plan covers the maximum payout of $1,950.",
+      "difficulty": "hard",
+      "right": false,
+      "cost": 0.00042341250000000035,
+      "seconds": 7.2,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1012",
+      "decision": "approve",
+      "payout": 2900.0,
+      "rationale": "The policy covers the theft of personal items. The customer has the premium plan, which has a maximum of $10,000 for trip cancellation and interruption, $1,500 for trip delay, $500 for baggage delay, $3,000 for baggage and personal effects, $250 for passport and travel documents, $100,000 for emergency medical, and no deductible. The customer's claim is for the theft of a leather valise, clothing and shoes, a printed manuscript and notebooks, and a backup drive. The total amount claimed is $2,900. The deductible is $0, so the total payout is $2,900.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0004044750000000005,
+      "seconds": 7.5,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1013",
+      "decision": "approve",
+      "payout": 123.0,
+      "rationale": "The policy covers trip delay, waiting period 12 hours, maximum delay $300. The carrier delayed the flight from Chicago to Cancun by 7 hours. The customer bought lunch and a day pass for the airport lounge. The policy covers the cost of meals, accommodation, local transport and rebooking fees during the delay, up to the plan's maximum. The customer has provided receipts for the lunch and the day pass.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00037496249999999925,
+      "seconds": 6.4,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1014",
+      "decision": "approve",
+      "payout": 805.0,
+      "rationale": "The policy covers the claim and the required documents are attached.",
+      "difficulty": "hard",
+      "right": false,
+      "cost": 0.0003856875000000006,
+      "seconds": 4.3,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1015",
+      "decision": "approve",
+      "payout": 2340.0,
+      "rationale": "The policy covers trip interruption. The customer's story and documents are consistent with the claim. The customer's policy record shows that the trip was from 20/06/2026 to 30/06/2026. The customer flew home from Paris on 21/06/2026 after leaving a child at home. The customer is claiming for a one-way economy fare, Paris to Chicago, and unused share of prepaid hotel nights. The policy covers prepaid trip costs that the customer will not refund. The customer is claiming $1920 for the one-way fare and $420 for the unused hotel nights. The total amount claimed is $2340. The policy covers this amount. The deductible does not apply. The customer has provided the required documents.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0003919500000000003,
+      "seconds": 8.3,
+      "error": null
+    }
+  ]
+}

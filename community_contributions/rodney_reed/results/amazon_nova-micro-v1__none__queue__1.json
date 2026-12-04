@@ -1,0 +1,213 @@
+{
+  "model": "amazon/nova-micro-v1",
+  "effort": null,
+  "dataset": "queue",
+  "run": 1,
+  "claims_run": 18,
+  "right": 7,
+  "stopped_early": true,
+  "cost": 0.00893788,
+  "calls": 56,
+  "errors": 0,
+  "seconds": 94.4,
+  "rows": [
+    {
+      "claim_id": "CLM-1001",
+      "decision": "approve",
+      "payout": 420.0,
+      "rationale": "The claim falls under the trip delay coverage of the policy, all required documents are attached, and the amount claimed is within the policy's maximum for trip delay. Refer to section 3 for coverage details.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.0004578,
+      "seconds": 6.4,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1002",
+      "decision": "approve",
+      "payout": 0.0,
+      "rationale": "Refer to section 5 of the policy wording for baggage delay coverage.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.000539245,
+      "seconds": 6.2,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1003",
+      "decision": "approve",
+      "payout": 3800.0,
+      "rationale": "Section 7 of the policy wording covers sudden sickness or injury, and the claim meets all the requirements.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00045087000000000013,
+      "seconds": 5.1,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1004",
+      "decision": "approve",
+      "payout": 186.0,
+      "rationale": "Refer to section 4 of the policy for 'Baggage Delay' coverage and section 10 for payment calculation.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.00042906499999999996,
+      "seconds": 4.4,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1005",
+      "decision": "approve",
+      "payout": 243.0,
+      "rationale": "The claim falls under the 'Passport and Travel Documents' benefit as the passport was damaged during the covered trip. The incident is covered, and the documents are in order.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.0005005350000000001,
+      "seconds": 5.4,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1006",
+      "decision": "approve",
+      "payout": 425.0,
+      "rationale": "Section 7 of the policy covers necessary treatment for sudden sickness or injury.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.00041513500000000007,
+      "seconds": 3.7,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1007",
+      "decision": "decline",
+      "payout": 0.0,
+      "rationale": "[Section 5]",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00041884500000000015,
+      "seconds": 4.1,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1008",
+      "decision": "approve",
+      "payout": 2440.0,
+      "rationale": "The trip cancellation is covered under the policy due to severe weather making the customer's home uninhabitable. All required documents are attached. Section 2 of the policy covers this scenario.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0005597200000000001,
+      "seconds": 6.3,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1009",
+      "decision": "approve",
+      "payout": 980.0,
+      "rationale": "The claim is for theft of an electronic item during the covered trip. The theft was reported to the police within 24 hours and the required documents are attached. The claimed amount is below the per-item limit and the maximum coverage for the benefit, and the deductible does not apply. Section 5 of the policy wording covers this incident.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0004758599999999998,
+      "seconds": 5.2,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1010",
+      "decision": "approve",
+      "payout": 1350.0,
+      "rationale": "The claim for emergency dental treatment falls within the emergency medical coverage of the policy. The incident occurred during the covered trip, and all necessary documents have been provided. The deductible does not apply as this is a single claim item and not per item.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0004808649999999996,
+      "seconds": 5.0,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1011",
+      "decision": "approve",
+      "payout": 1950.0,
+      "rationale": "The claim falls under the Baggage and Personal Effects benefit. The incident occurred within the covered trip dates, and the claim amount is within the maximum limit for the premium plan. All required documents are provided and support the claim.",
+      "difficulty": "hard",
+      "right": false,
+      "cost": 0.0004633650000000003,
+      "seconds": 3.8,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1012",
+      "decision": "decline",
+      "payout": 0.0,
+      "rationale": "The theft of the valise falls under the 'Baggage and Personal Effects' coverage, but the policy explicitly excludes theft of belongings left unattended. Additionally, the value of information in the stolen backup drive is not covered.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.000641865000000001,
+      "seconds": 6.1,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1013",
+      "decision": "refer",
+      "payout": 0.0,
+      "rationale": "Missing supporting document for the trip delay benefit, as per Section 3.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0005840100000000003,
+      "seconds": 6.2,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1014",
+      "decision": "approve",
+      "payout": 605.0,
+      "rationale": "The claim is for a lost duffel bag and its contents, which falls under the 'Baggage and Personal Effects' benefit. After accounting for the airline's settlement and the policy's deductible, the eligible payout is within the policy's maximum limit. Section 5 covers this.",
+      "difficulty": "hard",
+      "right": true,
+      "cost": 0.0005766949999999995,
+      "seconds": 6.3,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1015",
+      "decision": "approve",
+      "payout": 1920.0,
+      "rationale": "The claim falls within the covered trip dates and the claim amount does not exceed the policy maximums for the benefits claimed. The claim is approved as per section 2 and section 10 of the policy.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0004607399999999994,
+      "seconds": 4.8,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1016",
+      "decision": "approve",
+      "payout": 6200.0,
+      "rationale": "The incident occurred during the covered trip dates, and the required documents are attached. The policy covers necessary treatment for a sudden sickness, which includes the kidney stone treatment.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0005686800000000011,
+      "seconds": 5.3,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1017",
+      "decision": "refer",
+      "payout": 0.0,
+      "rationale": "Section 5 of the policy covers theft, but we need a police report within 24 hours as required.",
+      "difficulty": "routine",
+      "right": true,
+      "cost": 0.0004616849999999999,
+      "seconds": 4.8,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1018",
+      "decision": "approve",
+      "payout": 500.0,
+      "rationale": "Refer to section 5 of the policy wording for coverage details.",
+      "difficulty": "manual",
+      "right": false,
+      "cost": 0.00045289999999999914,
+      "seconds": 5.2,
+      "error": null
+    }
+  ]
+}

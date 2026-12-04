@@ -1,0 +1,136 @@
+{
+  "model": "mistralai/mistral-nemo",
+  "effort": null,
+  "dataset": "queue",
+  "run": 1,
+  "claims_run": 11,
+  "right": 0,
+  "stopped_early": true,
+  "cost": 0.0018274889999999996,
+  "calls": 17,
+  "errors": 0,
+  "seconds": 1709.5,
+  "rows": [
+    {
+      "claim_id": "CLM-1001",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 9.414e-05,
+      "seconds": 11.9,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1002",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 9.389999999999999e-05,
+      "seconds": 9.6,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1003",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 8.898e-05,
+      "seconds": 4.4,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1004",
+      "decision": "decline",
+      "payout": 0.0,
+      "rationale": "The claimant was traveling to a friend's wedding. The policy does not cover costs for attending an event.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00018107999999999997,
+      "seconds": 3.7,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1005",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.00019133999999999997,
+      "seconds": 5.8,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1006",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 9.183e-05,
+      "seconds": 10.1,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1007",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 8.215399999999997e-05,
+      "seconds": 1640.7,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1008",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 9.608999999999996e-05,
+      "seconds": 3.3,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1009",
+      "decision": "approve",
+      "payout": 980.0,
+      "rationale": "The camera was stolen from the customer on the metro in Barcelona. The police report and the purchase receipt confirm the loss and the value. The camera is an electronic device, and the customer has the Electronics Plus add-on, which raises the per-item limit to $1,200. The camera was bought for $980, so we pay the full amount claimed.",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 0.0005983799999999998,
+      "seconds": 4.7,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1010",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "routine",
+      "right": false,
+      "cost": 8.738999999999991e-05,
+      "seconds": 0.8,
+      "error": null
+    },
+    {
+      "claim_id": "CLM-1011",
+      "decision": "nothing recorded",
+      "payout": 0.0,
+      "rationale": "",
+      "difficulty": "hard",
+      "right": false,
+      "cost": 0.00022220500000000006,
+      "seconds": 14.4,
+      "error": null
+    }
+  ]
+}
