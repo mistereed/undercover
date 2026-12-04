@@ -1,13 +1,14 @@
 # Status
 
-The claims pilot, built from `docs/PLAN.md`. Phases 1 to 3 of 6 are done.
+The claims pilot, built from `docs/PLAN.md`. Phases 1 to 4 of 6 are done.
 
 ## What's built
 
 - `backend/`: FastAPI on SQLite (`backend/undercover.db`, or the path in `UNDERCOVER_DB`). It holds the claims queue, policies, customers and handlers from `data/`, and serves the policy wording and the agent's instructions (`backend/instructions.md`). It never reads `data/evals/` and leaves out `data/security/`.
 - The sign-off rule is in the backend: `pay_claim` refuses any amount over the $1,000 limit (from `data/company.json`), and only a handler's sign-off pays an approval over it. A claim goes `waiting` → `in_progress` → `awaiting_sign_off` or `decided`.
 - `agent/`: the UnderCover Agent, LangChain's `create_agent` on OpenRouter (GPT-6 Luna at low reasoning, or `MODEL_NAME`). Its tools reach the backend's API only: `get_claim`, `get_policy`, `get_customer`, `get_policy_wording`, `record_decision` and `pay_claim`. It fetches its instructions from the backend at the start of each run and posts each step as it works. The entry point is `run(claim_id, thread_id)` in `agent/main.py`.
-- `dashboard/`: the hello-world skeleton, still to be built.
+- `dashboard/`: React, Vite and TypeScript in the brand from `docs/BRAND.md`, light and dark. The queue page lists every claim with where it stands, refreshing every two seconds.
+- `e2e/`: Playwright tests on their own database (`e2e/undercover-e2e.db`) and ports (backend 8001, dashboard 5174), seeded fresh each run, so `npm run check` never touches the data of `npm run dev`.
 
 ## Commands
 

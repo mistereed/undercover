@@ -66,13 +66,13 @@ Six phases, each building on the last. The backend comes first because both the 
 
 **Why now:** the brand and the frame are shared by every page, so they come with the first page. The queue is what the handlers open first.
 
-- [ ] The queue lists every claim with its id, customer, claim type, submitted date, amount claimed in dollars (such as $1,250.00), state, and the decision and payout once decided
-- [ ] The four states show as labels in Teal, Sand, Terracotta and Slate, in the order the brand gives, with Navy or white text as the brand says
-- [ ] The queue refreshes every two seconds, so a claim the agent is working changes state without a reload
-- [ ] Each claim links to its page at `#/claims/<id>`
-- [ ] The Playwright tests run against their own seeded database on ports 8001 and 5174
-- [ ] Checked in the browser with the Playwright MCP server: the queue in light and dark mode, with panels rounded and unbordered and no one-edge borders
-- [ ] vitest passes with coverage at 80% or more, and ESLint, Prettier and tsc are clean
+- [x] The queue lists every claim with its id, customer, claim type, submitted date, amount claimed in dollars (such as $1,250.00), state, and the decision and payout once decided
+- [x] The four states show as labels in Teal, Sand, Terracotta and Slate, in the order the brand gives, with Navy or white text as the brand says
+- [x] The queue refreshes every two seconds, so a claim the agent is working changes state without a reload
+- [x] Each claim links to its page at `#/claims/<id>`
+- [x] The Playwright tests run against their own seeded database on ports 8001 and 5174
+- [x] Checked in the browser with the Playwright MCP server: the queue in light and dark mode, with panels rounded and unbordered and no one-edge borders
+- [x] vitest passes with coverage at 80% or more, and ESLint, Prettier and tsc are clean
 
 ## Phase 5: The claim page, the sign-off and the instructions
 
