@@ -94,11 +94,11 @@ Five phases. The backend comes first because the agent and the dashboard both bu
 
 **Why:** the tests use stub models, so this is the first time the queue agent plans and hands off on a real one. The cap keeps it to a few cents.
 
-- [ ] After `uv run -m backend.seed`, `uv run -m agent --cap 5` works five claims on DeepSeek V4.1 Flash on its own, prints a line for each and a summary, and the other 20 claims stay `waiting` (a few cents)
-- [ ] Checked in the browser with the Playwright MCP server during that run: the to-do list fills in and is ticked off, and a claim page shows its steps with the sections the agent read
-- [ ] No claim was decided or paid twice, and none is left `in_progress`
-- [ ] `docs/SPEC.md` brings the claims manual in from "Not for now", says decisions follow the wording and the manual, and adds the to-do list and "left for a handler"; `docs/TECH_STACK.md` describes the two agents, the middleware and the default model; `docs/STATUS.md` describes the product as it now is, with every command
-- [ ] `npm run check` is green, and the walkthrough of each phase, its key files and its main design choices is in the final report
+- [x] After `uv run -m backend.seed`, `uv run -m agent --cap 5` works five claims on DeepSeek V4.1 Flash on its own, prints a line for each and a summary, and the other 20 claims stay `waiting` (a few cents). Done December 9: 5 approvals, $1,429.00 paid, CLM-1003 waiting for sign-off. The first run's summary counted the $3,750.00 waiting for sign-off as paid, so the queue instructions now say only payments made count, and a second run after a reseed got it right
+- [x] Checked in the browser during that run (with a Playwright script, as the MCP server's browser was locked by another session), logging the to-do list every half second: the to-do list fills in and is ticked off, and a claim page shows its steps with the sections the agent read
+- [x] No claim was decided or paid twice, and none is left `in_progress`
+- [x] `docs/SPEC.md` brings the claims manual in from "Not for now", says decisions follow the wording and the manual, and adds the to-do list and "left for a handler"; `docs/TECH_STACK.md` describes the two agents, the middleware and the default model; `docs/STATUS.md` describes the product as it now is, with every command
+- [x] `npm run check` is green, and the walkthrough of each phase, its key files and its main design choices is in the final report
 
 ## Not in this build
 

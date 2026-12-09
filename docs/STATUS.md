@@ -1,8 +1,6 @@
 # Status
 
-The claims pilot from `docs/SPEC.md`, built to `docs/PLAN.md`. All six phases are done.
-
-The agent's harness from `docs/HARNESS.md` is being built to `docs/PLAN_HARNESS.md`. Done so far: phase 1, the backend for runs, document sections and failed claims; phase 2, the claim agent; phase 3, the queue agent; phase 4, the dashboard.
+The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`, and the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`. All phases of both plans are done.
 
 ## What's built
 
@@ -19,17 +17,19 @@ The agent's harness from `docs/HARNESS.md` is being built to `docs/PLAN_HARNESS.
 - `uv run -m agent`: one run of the queue agent on every waiting claim, printing a line per claim and the summary. Needs the backend running.
 - `uv run -m agent --cap 5`: the same, capped at five claims; the rest stay waiting.
 - `uv run -m agent CLM-1001`: works one claim with a claim agent directly.
-- `uv run -m backend.seed`: resets the queue, with every claim waiting. A decided claim is final, so reseed to run the queue again.
+- `uv run -m backend.seed`: resets the queue, with every claim waiting, and clears the runs. A decided claim is final, so reseed to run the queue again. A database made before the harness has no `runs` table, so reseed once after updating.
 - `npm run check`: every check.
 
-## The last full run
+## The last runs
 
-On December 4, 2026, GPT-6 Luna worked all 25 claims in under three minutes: 15 approvals, 6 declines and 4 referrals. Three approvals were over the limit and waited for sign-off. No payment over $1,000 was made without a sign-off. The decisions haven't been scored against the handlers' decisions in `data/evals/`; that's for later.
+On December 9, 2026, after a reseed, `uv run -m agent --cap 5` on DeepSeek V4.1 Flash worked CLM-1001 to CLM-1005 in about 90 seconds: five approvals, four paid ($1,429.00) and CLM-1003 ($3,750.00) waiting for sign-off. The to-do list went from to do to in progress to done one claim at a time, and the other 20 claims stayed waiting. Each claim agent read wording sections 1, 9 and 10, the section for its benefit, and manual sections 5, 6, 7 and 9. On its own, `uv run -m agent CLM-1019` referred that claim as the customer's third in 12 months, noting it appears payable at $210.
+
+On December 4, 2026, the pilot's agent on GPT-6 Luna worked all 25 claims: 15 approvals, 6 declines and 4 referrals. The decisions haven't been scored against the handlers' decisions in `data/evals/`; that's for later.
 
 ## Known limits
 
-- A claim left `in_progress` by a crash or Ctrl-C stays there until the next seed.
-- A run that ends without a decision leaves the claim `in_progress`, and the command line reports "no decision recorded".
+- A claim left `in_progress` by a crash of the whole process or Ctrl-C stays there until the next seed, and a run stopped that way has no summary. Surviving a crash is durable state, for a later build.
+- There's no way yet for a handler to decide a claim left for them.
 
 ## The API
 
