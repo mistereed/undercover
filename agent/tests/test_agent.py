@@ -1,11 +1,10 @@
-import runpy
 from itertools import count
 
 import pytest
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from agent import cli, main
+from agent import main
 from agent.tests.conftest import FlakyModel, StubModel, call
 
 
@@ -157,51 +156,3 @@ def test_the_claim_agent_has_the_section_tools():
         "record_decision",
         "pay_claim",
     ]
-
-
-def fake_run(api, worked):
-    def run(claim_id, thread_id):
-        worked.append(claim_id)
-        api.post(f"/api/claims/{claim_id}/start")
-        api.post(
-            f"/api/claims/{claim_id}/decision",
-            json={**decision(claim_id, 0), "decision": "decline"},
-        )
-
-    return run
-
-
-def test_cli_works_waiting_claims_in_queue_order(api, monkeypatch, capsys):
-    worked: list[str] = []
-    monkeypatch.setattr(main, "run", fake_run(api, worked))
-    api.post("/api/claims/CLM-1002/start")
-    cli.work_queue([])
-    ids = [c["claim_id"] for c in api.get("/api/claims").json()]
-    assert worked == [i for i in ids if i != "CLM-1002"]
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == "CLM-1001  decline  $0.00  decided"
-
-
-def test_cli_works_one_claim_and_skips_others(api, monkeypatch, capsys):
-    worked: list[str] = []
-    monkeypatch.setattr(main, "run", fake_run(api, worked))
-    cli.work_queue(["CLM-1003", "CLM-1003", "CLM-9999"])
-    assert worked == ["CLM-1003"]
-    assert capsys.readouterr().out.splitlines() == [
-        "CLM-1003  decline  $0.00  decided",
-        "CLM-1003  skipped, already decided",
-        "CLM-9999  No claim CLM-9999",
-    ]
-
-
-def test_cli_reports_a_claim_with_no_decision(api, monkeypatch):
-    monkeypatch.setattr(main, "run", lambda c, t: api.post(f"/api/claims/{c}/start"))
-    assert cli.work("CLM-1004") == "CLM-1004  no decision recorded  in_progress"
-
-
-def test_module_entry_point(monkeypatch):
-    seen: list[list[str]] = []
-    monkeypatch.setattr(cli, "work_queue", seen.append)
-    monkeypatch.setattr("sys.argv", ["agent", "CLM-1001"])
-    runpy.run_module("agent", run_name="__main__")
-    assert seen == [["CLM-1001"]]

@@ -1,7 +1,7 @@
-"""`uv run -m agent` works every waiting claim; `uv run -m agent CLM-1001` works one."""
+"""`uv run -m agent` runs the queue, `--cap 5` caps it, `CLM-1001` works one claim."""
 
 import sys
 
-from agent.cli import work_queue
+from agent.cli import run
 
-work_queue(sys.argv[1:])
+run(sys.argv[1:])

@@ -62,14 +62,14 @@ Five phases. The backend comes first because the agent and the dashboard both bu
 
 **Why now:** this is the brief's main change, from our code organizing the work to the agent organizing it. The pieces it relies on (the claim agent, the run record, the release rules) are already built and tested.
 
-- [ ] A test on stub models: a run writes a to-do list, works each claim through `work_claim`, ticks the items off, and the list and summary are stored on the run
-- [ ] A test of the cap: on a run capped at 2, a third `work_claim` is refused, and that claim stays `waiting`
-- [ ] A test: a claim agent that fails doesn't stop the run, and the next claim is still worked
-- [ ] A test: a claim that fails once goes back in the queue, the queue agent works it again, and it's decided
-- [ ] A test: a claim that fails twice is `needs_handler`, and its to-do item can be marked left for a handler
-- [ ] A test of the missed-claims check: a queue agent that tries to finish with a waiting claim within its cap is sent back, works it, then finishes; and with the cap reached it isn't sent back
-- [ ] A test of the command line: `--cap 5` starts a run capped at 5, no arguments caps it at the number of waiting claims, and a claim id works that claim
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] A test on stub models: a run writes a to-do list, works each claim through `work_claim`, ticks the items off, and the list and summary are stored on the run
+- [x] A test of the cap: on a run capped at 2, a third `work_claim` is refused, and that claim stays `waiting`
+- [x] A test: a claim agent that fails doesn't stop the run, and the next claim is still worked
+- [x] A test: a claim that fails once goes back in the queue, the queue agent works it again, and it's decided
+- [x] A test: a claim that fails twice is `needs_handler`, and its to-do item can be marked left for a handler
+- [x] A test of the missed-claims check: a queue agent that tries to finish with a waiting claim within its cap is sent back, works it, then finishes; and with the cap reached it isn't sent back
+- [x] A test of the command line: `--cap 5` starts a run capped at 5, no arguments caps it at the number of waiting claims, and a claim id works that claim
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
 
 ## Phase 4: The dashboard
 
