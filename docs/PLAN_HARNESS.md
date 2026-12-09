@@ -80,13 +80,13 @@ Five phases. The backend comes first because the agent and the dashboard both bu
 
 **Why now:** the agent's work is visible end to end through the API, so the pages can be built against real runs.
 
-- [ ] The queue page shows the latest run's to-do list with each item's status, and the summary when the run is finished
-- [ ] A claim in `needs_handler` shows "Left for a handler" in Crimson with white text, on the queue and on its page
-- [ ] The instructions page shows both sets of instructions, read only
-- [ ] vitest tests for the to-do panel (no run, a run in progress, a finished run) and the new state label
-- [ ] A Playwright test: a run and to-do list set up through the API (no model involved) show on the queue page, and a claim released twice shows "Left for a handler"
-- [ ] Checked in the browser with the Playwright MCP server, in light and dark mode: the to-do panel, the new label and the instructions page, following `docs/BRAND.md`
-- [ ] vitest passes with coverage at 80% or more, and ESLint, Prettier and tsc are clean
+- [x] The queue page shows the latest run's to-do list with each item's status, and the summary when the run is finished
+- [x] A claim in `needs_handler` shows "Left for a handler" in Crimson with white text, on the queue and on its page
+- [x] The instructions page shows both sets of instructions, read only
+- [x] vitest tests for the to-do panel (no run, a run in progress, a finished run) and the new state label
+- [x] A Playwright test: a run and to-do list set up through the API (no model involved) show on the queue page, and a claim released twice shows "Left for a handler"
+- [x] Checked in the browser in light and dark mode (with a Playwright script: the MCP server's browser was locked by another session): the to-do panel, the new label and the instructions page, following `docs/BRAND.md`
+- [x] vitest passes with coverage at 80% or more, and ESLint, Prettier and tsc are clean
 
 ## Phase 5: A live run capped at five, and handover
 

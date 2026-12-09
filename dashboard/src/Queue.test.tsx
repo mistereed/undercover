@@ -27,22 +27,45 @@ it("lists each claim with where it stands", async () => {
   expect(screen.getByText("$1,250.00")).toBeDefined();
 });
 
+it("shows the agent's latest run above the queue", async () => {
+  stubApi({
+    "/api/claims": CLAIMS,
+    "/api/runs/latest": {
+      run_id: 1,
+      cap: 2,
+      todos: [{ text: "CLM-1001 Maya Patel, trip delay", status: "done" }],
+      summary: null,
+      started_at: "2026-12-09T15:00:00+00:00",
+      finished_at: null,
+    },
+  });
+  render(<Queue />);
+  expect(
+    await screen.findByText("CLM-1001 Maya Patel, trip delay"),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("heading", { name: "The agent's run" }),
+  ).toBeDefined();
+});
+
 it("refreshes the queue every two seconds", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const fetchMock = stubApi({ "/api/claims": CLAIMS });
+  const claimCalls = () =>
+    fetchMock.mock.calls.filter(([url]) => url === "/api/claims").length;
   render(<Queue />);
   await screen.findByText("Maya Patel");
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(claimCalls()).toBe(1);
   await vi.advanceTimersByTimeAsync(2000);
-  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(claimCalls()).toBe(2);
 });
 
 it("says when the backend isn't responding", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
   render(<Queue />);
   expect(
-    await screen.findByText("The backend isn't responding."),
-  ).toBeDefined();
+    await screen.findAllByText("The backend isn't responding."),
+  ).toHaveLength(2);
 });
 
 it("shows loading at first", () => {

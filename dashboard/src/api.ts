@@ -1,5 +1,5 @@
 export type Status =
-  "waiting" | "in_progress" | "awaiting_sign_off" | "decided";
+  "waiting" | "in_progress" | "awaiting_sign_off" | "decided" | "needs_handler";
 
 export interface ClaimSummary {
   claim_id: string;
@@ -112,8 +112,25 @@ export interface Handler {
   can_approve_over_limit: boolean;
 }
 
-export interface Doc {
+export interface AgentInstructions {
+  queue: string;
+  claim: string;
+}
+
+export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
+
+export interface TodoItem {
   text: string;
+  status: TodoStatus;
+}
+
+export interface Run {
+  run_id: number;
+  cap: number;
+  todos: TodoItem[];
+  summary: string | null;
+  started_at: string;
+  finished_at: string | null;
 }
 
 export async function postJson<T>(url: string, body: unknown): Promise<T> {
