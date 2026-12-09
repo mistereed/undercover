@@ -1,4 +1,4 @@
-"""The UnderCover Agent: decides one claim, working only through the backend's API."""
+"""The claim agent: decides one claim, working only through the backend's API."""
 
 import json
 import os
@@ -7,6 +7,11 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 from langchain.agents import create_agent
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    ModelCallLimitMiddleware,
+    ModelRetryMiddleware,
+)
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.tools import tool
@@ -17,8 +22,12 @@ load_dotenv(override=True)
 
 BACKEND_URL = "http://localhost:8000"
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "openai/gpt-6-luna"
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+MODEL_TIMEOUT = 120
 RESULT_PREVIEW = 300
+MODEL_RETRIES = 2
+RETRY_DELAY = 1.0
+CLAIM_MODEL_CALLS = 25
 
 
 def backend() -> httpx.Client:
@@ -61,10 +70,17 @@ def get_customer(customer_id: str) -> str:
 
 
 @tool
-def get_policy_wording() -> str:
-    """Get the policy wording, the contract with the customer, with the plan table."""
+def list_sections(document: str) -> str:
+    """List the numbered sections of a document: policy_wording or claims_manual."""
+    return fetch(f"/api/documents/{document}/sections")
+
+
+@tool
+def read_section(document: str, section: int) -> str:
+    """Read one numbered section of a document: policy_wording or claims_manual."""
     with backend() as client:
-        return client.get("/api/policy-wording").json()["text"]
+        response = client.get(f"/api/documents/{document}/sections/{section}")
+    return refusal(response) if response.is_error else response.json()["text"]
 
 
 @tool
@@ -103,21 +119,38 @@ TOOLS = [
     get_claim,
     get_policy,
     get_customer,
-    get_policy_wording,
+    list_sections,
+    read_section,
     record_decision,
     pay_claim,
 ]
 
 
 def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna by default."""
+    """Return the model named in MODEL_NAME, or DeepSeek V4.1 Flash by default."""
     name = os.getenv("MODEL_NAME")
     return ChatOpenAI(
         model=name or DEFAULT_MODEL,
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
         reasoning_effort=None if name else "low",
+        timeout=MODEL_TIMEOUT,
     )
+
+
+def retries() -> ModelRetryMiddleware:
+    """Retry a model call that times out or errors, then raise the error."""
+    return ModelRetryMiddleware(
+        max_retries=MODEL_RETRIES, on_failure="error", initial_delay=RETRY_DELAY
+    )
+
+
+def claim_middleware() -> list[AgentMiddleware[Any, Any]]:
+    """Retry failed model calls, and stop a claim agent that goes round in circles."""
+    return [
+        retries(),
+        ModelCallLimitMiddleware(run_limit=CLAIM_MODEL_CALLS, exit_behavior="error"),
+    ]
 
 
 def steps(message: BaseMessage) -> list[tuple[str, str]]:
@@ -138,11 +171,17 @@ def steps(message: BaseMessage) -> list[tuple[str, str]]:
 
 
 def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
-    """Work one waiting claim, recording each step, and return the final reply."""
+    """Work one waiting claim from a clean start, recording each step on the claim,
+    and return the claim agent's final reply."""
     with backend() as client:
         instructions = client.get("/api/instructions").json()["claim"]
         client.post(f"/api/claims/{claim_id}/start").raise_for_status()
-    agent = create_agent(llm or model(), tools=TOOLS, system_prompt=instructions)
+    agent = create_agent(
+        llm or model(),
+        tools=TOOLS,
+        system_prompt=instructions,
+        middleware=claim_middleware(),
+    )
     reply = ""
     updates: Any = agent.stream(
         {"messages": [{"role": "user", "content": f"Work claim {claim_id}."}]},

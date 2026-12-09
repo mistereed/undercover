@@ -50,11 +50,11 @@ Five phases. The backend comes first because the agent and the dashboard both bu
 
 **Why now:** the queue agent hands every claim to this agent, so it has to work on its own first. It's the pilot's agent with better tools and a safety net, so it's a small, testable step.
 
-- [ ] The claim agent's tools are `get_claim`, `get_policy`, `get_customer`, `list_sections`, `read_section`, `record_decision` and `pay_claim`
-- [ ] Tests on a stub model: a claim read section by section is decided and paid, with the `read_section` calls among its steps; a model that errors once is retried and the claim still decided; a stub that never stops is cut off by the call limit
-- [ ] A test shows the default model is `deepseek/deepseek-v4.1-flash` at low reasoning effort and `MODEL_NAME` overrides it
-- [ ] With the backend running, after a reseed, `uv run -m agent CLM-1019` (a third claim in 12 months, which the manual covers) is decided on the real model, and its steps show `read_section claims_manual 9` (about a cent)
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] The claim agent's tools are `get_claim`, `get_policy`, `get_customer`, `list_sections`, `read_section`, `record_decision` and `pay_claim`
+- [x] Tests on a stub model: a claim read section by section is decided and paid, with the `read_section` calls among its steps; a model that errors once is retried and the claim still decided; a stub that never stops is cut off by the call limit
+- [x] A test shows the default model is `deepseek/deepseek-v4.1-flash` at low reasoning effort and `MODEL_NAME` overrides it
+- [x] With the backend running, after a reseed, `uv run -m agent CLM-1019` (a third claim in 12 months, which the manual covers) is decided on the real model, and its steps show `read_section claims_manual 9` (about a cent). Done December 9: referred in 22 seconds as a third claim in 12 months, "appears payable at $210", after reading wording sections 1, 3, 9 and 10 and manual sections 5, 6, 7, 9 and 10; the step reads `read_section {"document": "claims_manual", "section": 9}`
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
 
 ## Phase 3: The queue agent
 

@@ -1,24 +1,12 @@
 import runpy
+from itertools import count
 
 import pytest
-from fastapi.testclient import TestClient
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from agent import cli, main
-from backend.main import app
-from backend.seed import seed
-
-
-class StubModel(GenericFakeChatModel):
-    """A chat model that gives scripted replies in place of a real model."""
-
-    def bind_tools(self, tools, **kwargs):
-        return self
-
-
-def call(name, args, call_id):
-    return {"name": name, "args": args, "id": call_id}
+from agent.tests.conftest import FlakyModel, StubModel, call
 
 
 def decision(claim_id, payout):
@@ -31,8 +19,8 @@ def decision(claim_id, payout):
     }
 
 
-def stub(claim_id, payout, final):
-    replies = [
+def replies(claim_id, payout, final):
+    return [
         AIMessage(
             content="", tool_calls=[call("get_claim", {"claim_id": claim_id}, "1")]
         ),
@@ -41,7 +29,14 @@ def stub(claim_id, payout, final):
             tool_calls=[
                 call("get_policy", {"policy_id": "POL-2001"}, "2"),
                 call("get_customer", {"customer_id": "CUS-3001"}, "3"),
-                call("get_policy_wording", {}, "4"),
+                call("list_sections", {"document": "claims_manual"}, "4"),
+            ],
+        ),
+        AIMessage(
+            content="",
+            tool_calls=[
+                call("read_section", {"document": "policy_wording", "section": 3}, "7"),
+                call("read_section", {"document": "claims_manual", "section": 9}, "8"),
             ],
         ),
         AIMessage(
@@ -56,15 +51,10 @@ def stub(claim_id, payout, final):
         ),
         AIMessage(content=final),
     ]
-    return StubModel(messages=iter(replies))
 
 
-@pytest.fixture
-def api(tmp_path, monkeypatch) -> TestClient:
-    monkeypatch.setenv("UNDERCOVER_DB", str(tmp_path / "test.db"))
-    seed()
-    monkeypatch.setattr(main, "backend", lambda: TestClient(app))
-    return TestClient(app)
+def stub(claim_id, payout, final):
+    return StubModel(messages=iter(replies(claim_id, payout, final)))
 
 
 def test_run_decides_and_pays_a_claim_under_the_limit(api):
@@ -80,6 +70,38 @@ def test_run_decides_and_pays_a_claim_under_the_limit(api):
     assert kinds[-1] == "message"
     assert claim["steps"][0]["text"] == 'get_claim {"claim_id": "CLM-1001"}'
     assert any(s["text"] == "The delay is covered." for s in claim["steps"])
+    texts = [s["text"] for s in claim["steps"]]
+    assert 'read_section {"document": "claims_manual", "section": 9}' in texts
+    assert any(t.startswith("read_section: ## 9. Repeat claims") for t in texts)
+    assert any(t.startswith('list_sections: [{"number":1') for t in texts)
+
+
+def test_run_retries_a_model_call_that_fails(api):
+    flaky = FlakyModel(messages=iter(replies("CLM-1001", 420, "Approved.")))
+    assert main.run("CLM-1001", "t4", flaky) == "Approved."
+    assert api.get("/api/claims/CLM-1001").json()["status"] == "decided"
+
+
+def test_run_raises_when_the_model_keeps_failing(api):
+    flaky = FlakyModel(messages=iter([]), failures=main.MODEL_RETRIES + 1)
+    with pytest.raises(TimeoutError):
+        main.run("CLM-1001", "t5", flaky)
+
+
+def test_a_claim_agent_that_never_stops_is_cut_off(api):
+    endless = (
+        AIMessage(
+            content="",
+            tool_calls=[call("get_claim", {"claim_id": "CLM-1001"}, str(n))],
+        )
+        for n in count()
+    )
+    with pytest.raises(ModelCallLimitExceededError):
+        main.run("CLM-1001", "t6", StubModel(messages=endless))
+    steps = api.get("/api/claims/CLM-1001").json()["steps"]
+    assert len([s for s in steps if s["kind"] == "tool_call"]) == (
+        main.CLAIM_MODEL_CALLS
+    )
 
 
 def test_run_leaves_a_claim_over_the_limit_for_sign_off(api):
@@ -99,26 +121,42 @@ def test_run_needs_a_waiting_claim(api):
 def test_tools_report_what_the_backend_refuses(api):
     assert main.get_claim.invoke({"claim_id": "CLM-9999"}).startswith("Refused (404)")
     assert main.get_policy.invoke({"policy_id": "POL-9999"}).startswith("Refused (404)")
+    unknown = main.read_section.invoke({"document": "evals", "section": 1})
+    assert unknown.startswith("Refused (404): No document evals")
     refused = main.record_decision.invoke(decision("CLM-1001", 420))
     assert refused == "Refused (409): Claim CLM-1001 is waiting"
 
 
 def test_steps_shorten_long_tool_results():
-    message = ToolMessage(
-        content="x" * 1000, name="get_policy_wording", tool_call_id="1"
-    )
+    message = ToolMessage(content="x" * 1000, name="read_section", tool_call_id="1")
     [(kind, text)] = main.steps(message)
     assert kind == "tool_result"
-    assert len(text) == len("get_policy_wording: ") + main.RESULT_PREVIEW + 1
+    assert len(text) == len("read_section: ") + main.RESULT_PREVIEW + 1
     assert main.steps(HumanMessage(content="hi")) == []
 
 
 def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
-    assert main.model().model_name == "openai/gpt-6-luna"
+    default = main.model()
+    assert default.model_name == "deepseek/deepseek-v4.1-flash"
+    assert default.reasoning_effort == "low"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     assert main.model().model_name == "openrouter/free"
+    assert main.model().reasoning_effort is None
+
+
+def test_the_claim_agent_has_the_section_tools():
+    names = [t.name for t in main.TOOLS]
+    assert names == [
+        "get_claim",
+        "get_policy",
+        "get_customer",
+        "list_sections",
+        "read_section",
+        "record_decision",
+        "pay_claim",
+    ]
 
 
 def fake_run(api, worked):
