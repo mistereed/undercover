@@ -11,10 +11,11 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from backend import db
-from backend.records import PAYOUT_LIMIT, policy_wording
+from backend.records import DOCUMENTS, PAYOUT_LIMIT, policy_wording, sections
 from backend.seed import seed_if_missing
 
-INSTRUCTIONS = Path(__file__).parent / "instructions.md"
+INSTRUCTIONS = Path(__file__).parent / "instructions"
+TRIES = 2
 
 
 @asynccontextmanager
@@ -79,6 +80,50 @@ class Handler(BaseModel):
 
 class Document(BaseModel):
     text: str
+
+
+class Instructions(BaseModel):
+    queue: str
+    claim: str
+
+
+class Section(BaseModel):
+    number: int
+    title: str
+
+
+class SectionText(Section):
+    text: str
+
+
+class TodoItem(BaseModel):
+    text: str = Field(min_length=1)
+    status: Literal["to_do", "in_progress", "done", "left_for_handler"]
+
+
+class Todos(BaseModel):
+    todos: list[TodoItem]
+
+
+class NewRun(BaseModel):
+    cap: int = Field(ge=1)
+
+
+class Summary(BaseModel):
+    summary: str = Field(min_length=1)
+
+
+class Run(BaseModel):
+    run_id: int
+    cap: int
+    todos: list[TodoItem]
+    summary: str | None
+    started_at: str
+    finished_at: str | None
+
+
+class Release(BaseModel):
+    reason: str = Field(min_length=1)
 
 
 class NewStep(BaseModel):
@@ -210,9 +255,80 @@ def list_handlers(conn: Conn) -> list[Handler]:
 
 
 @app.get("/api/instructions", operation_id="get_instructions")
-def get_instructions() -> Document:
-    """Get the UnderCover Agent's instructions."""
-    return Document(text=INSTRUCTIONS.read_text(encoding="utf-8"))
+def get_instructions() -> Instructions:
+    """Get the agent's instructions for running the queue and for working a claim."""
+    return Instructions(
+        queue=(INSTRUCTIONS / "queue.md").read_text(encoding="utf-8"),
+        claim=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"),
+    )
+
+
+def document_sections(name: str) -> list[tuple[int, str, str]]:
+    """Return a document's sections, or raise 404 for an unknown document."""
+    if name not in DOCUMENTS:
+        raise HTTPException(404, f"No document {name}; try {', '.join(DOCUMENTS)}")
+    return sections(name)
+
+
+@app.get("/api/documents/{name}/sections", operation_id="list_sections")
+def list_sections(name: str) -> list[Section]:
+    """List the numbered sections of the policy wording or the claims manual."""
+    return [Section(number=n, title=t) for n, t, _ in document_sections(name)]
+
+
+@app.get("/api/documents/{name}/sections/{number}", operation_id="read_section")
+def read_section(name: str, number: int) -> SectionText:
+    """Read one numbered section of the policy wording or the claims manual."""
+    for n, title, text in document_sections(name):
+        if n == number:
+            return SectionText(number=n, title=title, text=text)
+    raise HTTPException(404, f"No section {number} in {name}")
+
+
+def find_run(conn: sqlite3.Connection, run_id: int) -> Run:
+    """Return a run with its to-do list, or raise 404."""
+    row = conn.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"No run {run_id}")
+    return Run(**{**dict(row), "todos": json.loads(row["todos"])})
+
+
+@app.post("/api/runs", operation_id="start_run")
+def start_run(new: NewRun, conn: Conn) -> Run:
+    """Start a run of the queue, capped at a number of claims."""
+    cursor = conn.execute(
+        "INSERT INTO runs (cap, todos, started_at) VALUES (?, '[]', ?)",
+        (new.cap, db.now()),
+    )
+    return find_run(conn, cursor.lastrowid or 0)
+
+
+@app.get("/api/runs/latest", operation_id="get_latest_run")
+def get_latest_run(conn: Conn) -> Run | None:
+    """Get the newest run with its to-do list, or nothing before the first run."""
+    row = conn.execute("SELECT MAX(run_id) AS run_id FROM runs").fetchone()
+    return None if row["run_id"] is None else find_run(conn, row["run_id"])
+
+
+@app.put("/api/runs/{run_id}/todos", operation_id="update_todos")
+def update_todos(run_id: int, todos: Todos, conn: Conn) -> Run:
+    """Replace a run's to-do list with the whole list as it now stands."""
+    find_run(conn, run_id)
+    payload = json.dumps([t.model_dump() for t in todos.todos])
+    conn.execute("UPDATE runs SET todos = ? WHERE run_id = ?", (payload, run_id))
+    return find_run(conn, run_id)
+
+
+@app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
+def finish_run(run_id: int, summary: Summary, conn: Conn) -> Run:
+    """Finish a run with its summary for the handlers."""
+    if find_run(conn, run_id).finished_at is not None:
+        raise HTTPException(409, f"Run {run_id} has already finished")
+    conn.execute(
+        "UPDATE runs SET summary = ?, finished_at = ? WHERE run_id = ?",
+        (summary.summary, db.now(), run_id),
+    )
+    return find_run(conn, run_id)
 
 
 def require_status(row: sqlite3.Row, *allowed: str) -> None:
@@ -242,6 +358,32 @@ def start_claim(claim_id: str, conn: Conn) -> ClaimDetail:
     require_status(find_claim(conn, claim_id), "waiting")
     conn.execute(
         "UPDATE claims SET status = 'in_progress' WHERE claim_id = ?", (claim_id,)
+    )
+    return claim_detail(conn, claim_id)
+
+
+def release_to(row: sqlite3.Row) -> tuple[str, str]:
+    """Say where a claim in progress goes when work on it fails, and why."""
+    if row["decision"] == "approve":
+        return "awaiting_sign_off", "Left for a handler to check and pay"
+    if row["attempts"] + 1 >= TRIES:
+        return "needs_handler", f"Left for a handler after {TRIES} tries"
+    return "waiting", "Put back in the queue to try again"
+
+
+@app.post("/api/claims/{claim_id}/release", operation_id="release_claim")
+def release_claim(claim_id: str, release: Release, conn: Conn) -> ClaimDetail:
+    """Release a claim whose work failed: back to the queue, or left for a handler."""
+    row = find_claim(conn, claim_id)
+    require_status(row, "in_progress")
+    status, outcome = release_to(row)
+    conn.execute(
+        "UPDATE claims SET status = ?, attempts = attempts + 1 WHERE claim_id = ?",
+        (status, claim_id),
+    )
+    conn.execute(
+        "INSERT INTO steps (claim_id, kind, text, at) VALUES (?, 'message', ?, ?)",
+        (claim_id, f"{outcome}. What went wrong: {release.reason}", db.now()),
     )
     return claim_detail(conn, claim_id)
 

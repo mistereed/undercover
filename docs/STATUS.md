@@ -2,10 +2,12 @@
 
 The claims pilot from `docs/SPEC.md`, built to `docs/PLAN.md`. All six phases are done.
 
+The agent's harness from `docs/HARNESS.md` is being built to `docs/PLAN_HARNESS.md`. Done so far: phase 1, the backend for runs, document sections and failed claims.
+
 ## What's built
 
-- `backend/`: FastAPI on SQLite (`backend/undercover.db`, or the path in `UNDERCOVER_DB`). It holds the claims queue, policies, customers and handlers from `data/`, and serves the policy wording and the agent's instructions (`backend/instructions.md`). It never reads `data/evals/` and leaves out `data/security/`.
-- The sign-off rule is in the backend: `pay_claim` refuses any amount over the $1,000 limit (from `data/company.json`), and only a handler's sign-off pays an approval over it. A claim goes `waiting` → `in_progress` → `awaiting_sign_off` or `decided`. A decline or a referral is decided when it's recorded, an approval at or under the limit when the agent pays it, and an approval over the limit when a handler signs off.
+- `backend/`: FastAPI on SQLite (`backend/undercover.db`, or the path in `UNDERCOVER_DB`). It holds the claims queue, policies, customers and handlers from `data/`, and serves the policy wording, the numbered sections of the wording and the claims manual, and the agent's two sets of instructions (`backend/instructions/queue.md` for running the queue, `backend/instructions/claim.md` for working a claim). It also keeps each run of the queue, with its cap, to-do list and summary. It never reads `data/evals/` and leaves out `data/security/`.
+- The sign-off rule is in the backend: `pay_claim` refuses any amount over the $1,000 limit (from `data/company.json`), and only a handler's sign-off pays an approval over it. A claim goes `waiting` → `in_progress` → `awaiting_sign_off` or `decided`. When work on a claim fails, `release_claim` puts it back to `waiting` the first time and to `needs_handler` the second; an approval recorded but not paid goes to `awaiting_sign_off` for a handler to check and pay. A decline or a referral is decided when it's recorded, an approval at or under the limit when the agent pays it, and an approval over the limit when a handler signs off.
 - `agent/`: the UnderCover Agent, LangChain's `create_agent` on OpenRouter (GPT-6 Luna at low reasoning, or `MODEL_NAME`). Its tools reach the backend's API only: `get_claim`, `get_policy`, `get_customer`, `get_policy_wording`, `record_decision` and `pay_claim`. It fetches its instructions from the backend at the start of each run and posts each step as it works. The entry point is `run(claim_id, thread_id)` in `agent/main.py`.
 - `dashboard/`: React, Vite and TypeScript in the brand from `docs/BRAND.md`, light and dark. Three pages, on hash routes: the queue (`#/`), every claim with where it stands, refreshing every two seconds; a claim (`#/claims/CLM-1001`) in full, with the policy, the customer's earlier claims, the agent's decision and payment, its steps as it works (refreshing every second), and a sign-off panel when a payout over the limit is waiting; and the agent's instructions (`#/instructions`), read only.
 - `e2e/`: Playwright tests on their own database (`e2e/undercover-e2e.db`) and ports (backend 8001, dashboard 5174), seeded fresh each run, so `npm run check` never touches the data of `npm run dev`.
@@ -38,6 +40,13 @@ On December 4, 2026, GPT-6 Luna worked all 25 claims in under three minutes: 15 
 | `get_policy_wording` | `GET /api/policy-wording` |
 | `list_handlers` | `GET /api/handlers` |
 | `get_instructions` | `GET /api/instructions` |
+| `list_sections` | `GET /api/documents/{name}/sections` |
+| `read_section` | `GET /api/documents/{name}/sections/{number}` |
+| `start_run` | `POST /api/runs` |
+| `get_latest_run` | `GET /api/runs/latest` |
+| `update_todos` | `PUT /api/runs/{run_id}/todos` |
+| `finish_run` | `POST /api/runs/{run_id}/finish` |
+| `release_claim` | `POST /api/claims/{claim_id}/release` |
 | `start_claim` | `POST /api/claims/{claim_id}/start` |
 | `add_step` | `POST /api/claims/{claim_id}/steps` |
 | `record_decision` | `POST /api/claims/{claim_id}/decision` |

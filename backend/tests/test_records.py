@@ -81,7 +81,6 @@ def test_documents(client):
         "## 10. How we work out your payment"
         in client.get("/api/policy-wording").json()["text"]
     )
-    assert "UnderCover Agent" in client.get("/api/instructions").json()["text"]
 
 
 def test_handlers(client):

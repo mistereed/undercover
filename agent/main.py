@@ -140,7 +140,7 @@ def steps(message: BaseMessage) -> list[tuple[str, str]]:
 def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     """Work one waiting claim, recording each step, and return the final reply."""
     with backend() as client:
-        instructions = client.get("/api/instructions").json()["text"]
+        instructions = client.get("/api/instructions").json()["claim"]
         client.post(f"/api/claims/{claim_id}/start").raise_for_status()
     agent = create_agent(llm or model(), tools=TOOLS, system_prompt=instructions)
     reply = ""

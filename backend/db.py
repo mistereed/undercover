@@ -9,6 +9,7 @@ from pathlib import Path
 DEFAULT_PATH = Path(__file__).parent / "undercover.db"
 
 SCHEMA = """
+DROP TABLE IF EXISTS runs;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS steps;
 DROP TABLE IF EXISTS claims;
@@ -48,7 +49,8 @@ CREATE TABLE claims (
     payout REAL,
     reason TEXT,
     policy_section TEXT,
-    decided_at TEXT
+    decided_at TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE steps (
@@ -65,6 +67,15 @@ CREATE TABLE payments (
     signed_off_by TEXT REFERENCES handlers,
     signed_off_at TEXT,
     paid_at TEXT NOT NULL
+);
+
+CREATE TABLE runs (
+    run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cap INTEGER NOT NULL,
+    todos TEXT NOT NULL,
+    summary TEXT,
+    started_at TEXT NOT NULL,
+    finished_at TEXT
 );
 """
 
