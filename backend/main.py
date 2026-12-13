@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from backend import db
+from backend.payout import Benefit, Line, Payout, work_out_payout
 from backend.records import DOCUMENTS, PAYOUT_LIMIT, policy_wording, sections
 from backend.seed import seed_if_missing
 
@@ -146,6 +147,12 @@ class SignOff(BaseModel):
     handler_id: str
 
 
+class PayoutRequest(BaseModel):
+    benefit: Benefit
+    lines: list[Line]
+    paid_by_others: float = Field(ge=0)
+
+
 QUEUE_QUERY = """
 SELECT claim_id, customers.name AS customer_name, claim_type, submitted_on,
        amount_claimed, status, decision, payout
@@ -239,6 +246,15 @@ def get_policy(policy_id: str, conn: Conn) -> dict[str, Any]:
 def get_customer(customer_id: str, conn: Conn) -> dict[str, Any]:
     """Get one customer, with their earlier claims."""
     return find_record(conn, "customer", customer_id)
+
+
+@app.post("/api/policies/{policy_id}/payout", operation_id="work_out_payout")
+def calculate_payout(policy_id: str, request: PayoutRequest, conn: Conn) -> Payout:
+    """Work out the payout on an approved claim under this policy."""
+    policy = find_record(conn, "policy", policy_id)
+    return work_out_payout(
+        policy, request.benefit, request.lines, request.paid_by_others
+    )
 
 
 @app.get("/api/policy-wording", operation_id="get_policy_wording")

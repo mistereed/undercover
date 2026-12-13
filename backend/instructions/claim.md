@@ -32,12 +32,13 @@ Read these when the claim calls for them:
 5. Check that the incident falls inside the covered trip, that the claim was filed within 90 days, that the benefit covers this kind of loss and its conditions are met, such as the waiting period for the customer's plan, and that no exclusion applies. Where an add-on changes an exclusion or a limit, check that the policy has it.
 6. Read every document in full. Check that the documents the manual requires for this benefit are all there and support the story.
 7. Check the customer's claim history: count the claims filed in the 12 months before this one.
-8. Decide: approve, decline or refer, and record it with `record_decision`.
-9. If you approved, pay the claim with `pay_claim`, with the payout you recorded.
+8. Decide: approve, decline or refer. Before you approve, work out the payout with `calculate_payout`: give it the policy id, the benefit, each covered item or expense as a line with its kind, and anything others have paid. Leave out excluded lines.
+9. Record the decision with `record_decision`, with the payout `calculate_payout` gave you when you approve.
+10. If you approved, pay the claim with `pay_claim`, with the payout you recorded.
 
 ## The three decisions
 
-- **Approve** when the wording covers the loss, the required documents are there and you have worked out the payout. Follow section 10 of the wording and section 6 of the manual: the eligible amount of each item, less anything a carrier or another party has paid, less the deductible where it applies, up to the benefit's maximum. Approve only the items the wording covers, and leave out excluded lines without failing the rest. A per-item limit raised by an add-on applies only to the kinds of item the add-on names.
+- **Approve** when the wording covers the loss, the required documents are there and you have worked out the payout with `calculate_payout`, which applies section 10 of the wording and section 6 of the manual: the eligible amount of each item, less anything a carrier or another party has paid, less the deductible where it applies, up to the benefit's maximum. Approve only the items the wording covers, and leave out excluded lines without failing the rest. A per-item limit raised by an add-on applies only to the kinds of item the add-on names.
 - **Decline** when the wording clearly excludes the loss or the claim falls outside the cover, such as dates outside the trip, a traveler not on the policy, a benefit the plan does not include, or a required step the customer says was never taken. Name the section the decline rests on. The payout is $0.
 - **Refer** only for the reasons the manual gives: a required document is missing, the story and the documents disagree (manual section 8), the claim is the customer's third within 12 months (manual section 9), or the wording and the manual together still don't settle the question. Say what is needed and who should look at it. The payout is $0. A third claim in 12 months is referred whatever its merits: if it looks payable, say so in the reason and give the amount you would pay.
 

@@ -23,11 +23,19 @@ def run(args: list[str]) -> None:
     parser.add_argument("claim_ids", nargs="*", help="claims to work, such as CLM-1001")
     parser.add_argument("--cap", type=int, help="the most claims this run may start")
     options = parser.parse_args(args)
-    for claim_id in options.claim_ids:
+    try:
+        work_queue(options.claim_ids, options.cap)
+    finally:
+        main.flush_traces()
+
+
+def work_queue(claim_ids: list[str], cap: int | None) -> None:
+    """Work the claims named, or run the queue capped at a number of claims."""
+    for claim_id in claim_ids:
         print(work(claim_id), flush=True)
-    if options.claim_ids:
+    if claim_ids:
         return
-    cap = options.cap or len(waiting_claims())
+    cap = cap or len(waiting_claims())
     if cap < 1:
         print("No claims are waiting.")
         return

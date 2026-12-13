@@ -212,7 +212,10 @@ def run_queue(
     )
     request = f"Run the queue. This run may start up to {cap} claims."
     try:
-        result: Any = agent.invoke({"messages": [HumanMessage(content=request)]})
+        result: Any = agent.invoke(
+            {"messages": [HumanMessage(content=request)]},
+            config=main.tracing(f"run-{run.run_id}"),
+        )
         summary = str(result["messages"][-1].text) or "The run finished."
     except Exception as error:  # noqa: BLE001 - the run still gets a summary
         summary = f"The run stopped early: {type(error).__name__}: {error}"

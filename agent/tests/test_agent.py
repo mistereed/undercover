@@ -1,8 +1,10 @@
 from itertools import count
+from typing import Any
 
 import pytest
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langfuse.langchain import CallbackHandler
 
 from agent import main
 from agent.tests.conftest import FlakyModel, StubModel, call
@@ -153,6 +155,50 @@ def test_the_claim_agent_has_the_section_tools():
         "get_customer",
         "list_sections",
         "read_section",
+        "calculate_payout",
         "record_decision",
         "pay_claim",
     ]
+
+
+def test_the_claim_agent_works_out_the_payout_with_the_tool(api):
+    lines = [
+        {"description": "Hotel, meals and taxis", "amount": 420, "kind": "expense"}
+    ]
+    payout_args = {"policy_id": "POL-2001", "benefit": "trip_delay", "lines": lines}
+    script = [
+        AIMessage(content="", tool_calls=[call("calculate_payout", payout_args, "1")]),
+        AIMessage(
+            content="",
+            tool_calls=[call("record_decision", decision("CLM-1001", 420), "2")],
+        ),
+        AIMessage(
+            content="",
+            tool_calls=[
+                call("pay_claim", {"claim_id": "CLM-1001", "amount": 420}, "3")
+            ],
+        ),
+        AIMessage(content="CLM-1001 approved, $420.00."),
+    ]
+    main.run("CLM-1001", "t7", StubModel(messages=iter(script)))
+    claim = api.get("/api/claims/CLM-1001").json()
+    results = [s["text"] for s in claim["steps"] if s["kind"] == "tool_result"]
+    assert results[0].startswith('calculate_payout: {"calculation":')
+    assert '"payout":420.0' in results[0]
+    assert claim["decision"]["payout"] == 420
+    assert claim["payment"]["amount"] == 420
+
+
+def test_the_payout_tool_reports_an_unknown_policy(api):
+    args = {"policy_id": "POL-9999", "benefit": "baggage", "lines": []}
+    assert main.calculate_payout.invoke(args).startswith("Refused (404)")
+
+
+def test_claims_are_traced_in_a_langfuse_session_only_with_keys(monkeypatch):
+    assert not main.tracing("CLM-1001-abc")
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-test")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-test")
+    config: dict[str, Any] = dict(main.tracing("CLM-1001-abc"))
+    assert config["metadata"] == {"langfuse_session_id": "CLM-1001-abc"}
+    [handler] = config["callbacks"]
+    assert isinstance(handler, CallbackHandler)

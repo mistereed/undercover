@@ -2,6 +2,10 @@
 
 import sys
 
-from agent.cli import run
+from dotenv import load_dotenv
+
+load_dotenv(override=True)
+
+from agent.cli import run  # noqa: E402 - the environment comes first
 
 run(sys.argv[1:])

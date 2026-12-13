@@ -299,6 +299,7 @@ def test_line_for_a_claim_with_no_decision():
 def test_module_entry_point(monkeypatch):
     seen: list[list[str]] = []
     monkeypatch.setattr(cli, "run", seen.append)
+    monkeypatch.setattr("dotenv.load_dotenv", lambda **_: None)
     monkeypatch.setattr("sys.argv", ["agent", "--cap", "5"])
     runpy.run_module("agent", run_name="__main__")
     assert seen == [["--cap", "5"]]
