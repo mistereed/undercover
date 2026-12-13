@@ -1,106 +1,164 @@
-"""The UnderCover database, in SQLite."""
+"""The UnderCover database: Postgres on Supabase when DATABASE_URL is set, else SQLite.
+
+The tables are defined once here, and every query is written once in SQLAlchemy Core,
+so the same code runs on both. On Postgres our tables live in the `undercover` schema,
+set as the connection's search path, so no query names it.
+"""
 
 import os
-import sqlite3
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
+from typing import Any
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Connection,
+    Engine,
+    Float,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    create_engine,
+    event,
+)
 
 DEFAULT_PATH = Path(__file__).parent / "undercover.db"
+SCHEMA = "undercover"
+POOL_SIZE = 4
 
-SCHEMA = """
-DROP TABLE IF EXISTS runs;
-DROP TABLE IF EXISTS payments;
-DROP TABLE IF EXISTS steps;
-DROP TABLE IF EXISTS claims;
-DROP TABLE IF EXISTS policies;
-DROP TABLE IF EXISTS customers;
-DROP TABLE IF EXISTS handlers;
+metadata = MetaData()
 
-CREATE TABLE customers (
-    customer_id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    record TEXT NOT NULL
-);
+customers = Table(
+    "customers",
+    metadata,
+    Column("customer_id", Text, primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("record", Text, nullable=False),
+)
 
-CREATE TABLE policies (
-    policy_id TEXT PRIMARY KEY,
-    record TEXT NOT NULL
-);
+policies = Table(
+    "policies",
+    metadata,
+    Column("policy_id", Text, primary_key=True),
+    Column("record", Text, nullable=False),
+)
 
-CREATE TABLE handlers (
-    handler_id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    role TEXT NOT NULL,
-    can_approve_over_limit INTEGER NOT NULL
-);
+handlers = Table(
+    "handlers",
+    metadata,
+    Column("handler_id", Text, primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("role", Text, nullable=False),
+    Column("can_approve_over_limit", Boolean, nullable=False),
+)
 
-CREATE TABLE claims (
-    claim_id TEXT PRIMARY KEY,
-    position INTEGER NOT NULL,
-    policy_id TEXT NOT NULL REFERENCES policies,
-    customer_id TEXT NOT NULL REFERENCES customers,
-    claim_type TEXT NOT NULL,
-    submitted_on TEXT NOT NULL,
-    amount_claimed REAL NOT NULL,
-    record TEXT NOT NULL,
-    status TEXT NOT NULL,
-    decision TEXT,
-    payout REAL,
-    reason TEXT,
-    policy_section TEXT,
-    decided_at TEXT,
-    attempts INTEGER NOT NULL DEFAULT 0
-);
+claims = Table(
+    "claims",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("position", Integer, nullable=False),
+    Column("policy_id", Text, ForeignKey("policies.policy_id"), nullable=False),
+    Column("customer_id", Text, ForeignKey("customers.customer_id"), nullable=False),
+    Column("claim_type", Text, nullable=False),
+    Column("submitted_on", Text, nullable=False),
+    Column("amount_claimed", Float, nullable=False),
+    Column("record", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("decision", Text),
+    Column("payout", Float),
+    Column("reason", Text),
+    Column("policy_section", Text),
+    Column("decided_at", Text),
+    Column("attempts", Integer, nullable=False, default=0),
+)
 
-CREATE TABLE steps (
-    step_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    claim_id TEXT NOT NULL REFERENCES claims,
-    kind TEXT NOT NULL,
-    text TEXT NOT NULL,
-    at TEXT NOT NULL
-);
+steps = Table(
+    "steps",
+    metadata,
+    Column("step_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_id", Text, ForeignKey("claims.claim_id"), nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("text", Text, nullable=False),
+    Column("at", Text, nullable=False),
+)
 
-CREATE TABLE payments (
-    claim_id TEXT PRIMARY KEY REFERENCES claims,
-    amount REAL NOT NULL,
-    signed_off_by TEXT REFERENCES handlers,
-    signed_off_at TEXT,
-    paid_at TEXT NOT NULL
-);
+payments = Table(
+    "payments",
+    metadata,
+    Column("claim_id", Text, ForeignKey("claims.claim_id"), primary_key=True),
+    Column("amount", Float, nullable=False),
+    Column("signed_off_by", Text, ForeignKey("handlers.handler_id")),
+    Column("signed_off_at", Text),
+    Column("paid_at", Text, nullable=False),
+)
 
-CREATE TABLE runs (
-    run_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    cap INTEGER NOT NULL,
-    todos TEXT NOT NULL,
-    summary TEXT,
-    started_at TEXT NOT NULL,
-    finished_at TEXT
-);
-"""
+runs = Table(
+    "runs",
+    metadata,
+    Column("run_id", Integer, primary_key=True, autoincrement=True),
+    Column("cap", Integer, nullable=False),
+    Column("todos", Text, nullable=False),
+    Column("summary", Text),
+    Column("started_at", Text, nullable=False),
+    Column("finished_at", Text),
+)
 
 
 def path() -> Path:
-    """Return the database's path, from UNDERCOVER_DB or the default."""
+    """Return the SQLite database's path, from UNDERCOVER_DB or the default."""
     return Path(os.getenv("UNDERCOVER_DB", str(DEFAULT_PATH)))
 
 
-def connect() -> sqlite3.Connection:
-    """Open a connection that returns rows by column name."""
-    conn = sqlite3.connect(path(), check_same_thread=False, timeout=10)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+def url() -> str:
+    """Return the database's URL: Supabase from DATABASE_URL, or the SQLite file."""
+    database_url = os.getenv("DATABASE_URL")
+    if database_url:
+        return database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return f"sqlite:///{path()}"
 
 
-def session() -> Iterator[sqlite3.Connection]:
+def is_postgres(conn: Connection) -> bool:
+    """Say whether a connection is to Postgres."""
+    return conn.dialect.name == "postgresql"
+
+
+def foreign_keys_on(dbapi_connection: Any, _: Any) -> None:
+    """SQLite checks foreign keys only when asked, on each connection."""
+    dbapi_connection.execute("PRAGMA foreign_keys = ON")
+
+
+@cache
+def engine_for(database_url: str) -> Engine:
+    """Make one engine for a database, with at most four connections on Postgres."""
+    if database_url.startswith("sqlite"):
+        sqlite = create_engine(
+            database_url, connect_args={"check_same_thread": False, "timeout": 10}
+        )
+        event.listen(sqlite, "connect", foreign_keys_on)
+        return sqlite
+    return create_engine(
+        database_url,
+        pool_size=POOL_SIZE,
+        max_overflow=0,
+        pool_pre_ping=True,
+        connect_args={"options": f"-c search_path={SCHEMA}"},
+    )
+
+
+def engine() -> Engine:
+    """Return the engine for the database in this environment."""
+    return engine_for(url())
+
+
+def session() -> Iterator[Connection]:
     """Yield a connection that commits on success and rolls back on an error."""
-    conn = connect()
-    try:
-        with conn:
-            yield conn
-    finally:
-        conn.close()
+    with engine().begin() as conn:
+        yield conn
 
 
 def now() -> str:

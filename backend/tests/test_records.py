@@ -4,6 +4,7 @@ import json
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+from sqlalchemy import QueuePool, update
 
 from backend import db
 from backend.main import app
@@ -36,10 +37,8 @@ def test_seed_leaves_out_the_security_claim(client):
 
 
 def test_seed_resets_the_queue(client):
-    conn = db.connect()
-    with conn:
-        conn.execute("UPDATE claims SET status = 'decided'")
-    conn.close()
+    with db.engine().begin() as conn:
+        conn.execute(update(db.claims).values(status="decided"))
     seed()
     assert {c["status"] for c in client.get("/api/claims").json()} == {"waiting"}
 
@@ -109,3 +108,17 @@ def test_every_operation_has_an_id_a_docstring_and_no_optional_inputs():
             model: type[BaseModel] = param.field_info.annotation  # type: ignore[assignment]
             for name, field in model.model_fields.items():
                 assert field.is_required(), f"{route.path}: {name}"
+
+
+def test_the_backend_uses_sqlite_without_a_database_url(client):
+    assert db.engine().dialect.name == "sqlite"
+    assert str(db.engine().url).endswith("test.db")
+
+
+def test_the_backend_uses_supabase_with_a_database_url(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:secret@pooler.test:5432/db")
+    engine = db.engine()
+    assert engine.dialect.name == "postgresql"
+    assert engine.url.drivername == "postgresql+psycopg"
+    assert isinstance(engine.pool, QueuePool)
+    assert engine.pool.size() == db.POOL_SIZE

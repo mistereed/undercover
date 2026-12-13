@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import update
 
 from backend import db
 
@@ -146,8 +147,6 @@ def test_sign_off_needs_a_handler_who_can(client):
     start(client)
     decide(client, payout=1250)
     assert sign_off(client, "HND-99").status_code == 404
-    conn = db.connect()
-    with conn:
-        conn.execute("UPDATE handlers SET can_approve_over_limit = 0")
-    conn.close()
+    with db.engine().begin() as conn:
+        conn.execute(update(db.handlers).values(can_approve_over_limit=False))
     assert sign_off(client, "HND-02").status_code == 403

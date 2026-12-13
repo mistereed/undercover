@@ -61,10 +61,10 @@ Six phases. The payout rules and the tracing come first, as the brief asks: they
   | Process | Connections | Pool |
   |---|---|---|
   | backend | up to 4 | SQLAlchemy |
-  | agent's service | up to 4 | psycopg pool |
-  | `uv run -m agent` | up to 4 | psycopg pool |
+  | agent's service | up to 2 | psycopg pool |
+  | `uv run -m agent` | up to 2 | psycopg pool |
 
-  That's 12 at most, under the free plan's 15.
+  That's 8 at most, under the brief's 12 and the free plan's 15. Supabase's own `pg_net` worker also connects as postgres, which is why the agent's pools are 2 rather than 4.
 - **The payout rules live in `backend/payout.py`**, from `labs/week2day1_payout.py`, with the approval limit taken from `data/company.json`. A new operation, `work_out_payout` (`POST /api/policies/{policy_id}/payout`), takes the benefit, the lines and the amount others paid, all required. The claim agent's `calculate_payout` tool calls it.
 - **Langfuse** traces each call into the graph with LangChain's `CallbackHandler`. The thread id goes in as `langfuse_session_id`, so the work before and after a sign-off is in one session. Tracing is on only when the Langfuse keys are in the environment, so the tests need no network.
 
@@ -102,13 +102,13 @@ Nothing the product does changes.
 
 **Why now:** the checkpointer and the new rules both need the hosted database. Moving the records first, with the product's behavior unchanged, means any problem in this phase is a database problem and nothing else. The existing tests show nothing broke.
 
-- [ ] Every existing test passes unchanged on SQLite, with `.env` moved out of the way
-- [ ] A test shows the backend uses SQLite when `DATABASE_URL` isn't set
-- [ ] `npm run seed` seeds Supabase: through the Supabase MCP server, `undercover.claims` has 25 claims, all `waiting`, and `public` has none of our tables
-- [ ] With `npm run dev`, `curl http://localhost:8000/api/claims` returns the 25 claims from Supabase, and the dashboard shows them
-- [ ] A second `npm run seed` resets the queue, and `uv run -m backend.seed` without `.env` still seeds SQLite
-- [ ] The backend's pool holds at most 4 connections, checked in `pg_stat_activity` through the Supabase MCP server while the dashboard polls
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] Every existing test passes on SQLite, with `.env` moved out of the way. Two tests that changed the database directly now do it through SQLAlchemy; a root `conftest.py` keeps `DATABASE_URL` and the Langfuse keys out of every test
+- [x] A test shows the backend uses SQLite when `DATABASE_URL` isn't set
+- [x] `npm run seed` seeds Supabase: `undercover.claims` has 25 claims, all `waiting`, and `public` has none of our tables. Checked with read-only SELECTs through the backend's own connection, because the project's Supabase MCP server still needs authenticating with `/mcp`; to be checked again through it in phase 6
+- [x] With `npm run dev`, `curl http://localhost:8000/api/claims` returns the 25 claims from Supabase, and the dashboard shows them (checked with a Playwright script: the MCP server's browser was locked by another session)
+- [x] A second `npm run seed` resets the queue, and `uv run -m backend.seed` without `.env` still seeds SQLite
+- [x] The backend's pool holds at most 4 connections: after 80 requests at once, `pg_stat_activity` showed 4 idle Supavisor connections for the backend, one for the check and Supabase's own `pg_net` worker, which also counts as user postgres. So the agent's processes get pools of 2, not 4: at most 4 + 2 + 2 = 8, plus `pg_net`
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
 
 ## Phase 3: The backend's rules for sign-off and repeats
 
@@ -134,7 +134,7 @@ Nothing the product does changes.
 
 **Builds:**
 - `agent/graph.py`: the claim's state (its messages, the claim id, the model calls, and where the claim stands), the five nodes, the two conditional edges and `build_graph(model, checkpointer)`
-- The checkpointer: `PostgresSaver` on a pool of at most 4 connections in the `undercover` schema, set up on first use
+- The checkpointer: `PostgresSaver` on a pool of at most 2 connections in the `undercover` schema, set up on first use
 - `run(claim_id, thread_id)`: starts the claim and streams the graph with `durability="sync"`, posting each step
 - `pay_claim` removed from the claim agent's tools
 - The claim instructions changed to match: record the decision and finish with one line; the system pays an approval, after a handler's sign-off when it's over the limit

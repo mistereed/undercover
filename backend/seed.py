@@ -2,64 +2,82 @@
 
 import json
 
+from sqlalchemy import Connection, insert, inspect, text
+
 from backend import db
 from backend.records import load
 
-INSERT_CLAIM = """
-INSERT INTO claims (claim_id, position, policy_id, customer_id, claim_type,
-                    submitted_on, amount_claimed, record, status)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'waiting')
-"""
+
+def create_tables(conn: Connection) -> None:
+    """Drop and create our tables, in their own schema on Postgres."""
+    if db.is_postgres(conn):
+        conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {db.SCHEMA}"))
+    db.metadata.drop_all(conn)
+    db.metadata.create_all(conn)
 
 
 def seed() -> None:
     """Create the tables and load the queue, policies, customers and handlers."""
-    conn = db.connect()
-    with conn:
-        conn.executescript(db.SCHEMA)
-        conn.executemany(
-            "INSERT INTO customers VALUES (?, ?, ?)",
+    with db.engine().begin() as conn:
+        create_tables(conn)
+        conn.execute(
+            insert(db.customers),
             [
-                (c["customer_id"], c["name"], json.dumps(c))
+                {
+                    "customer_id": c["customer_id"],
+                    "name": c["name"],
+                    "record": json.dumps(c),
+                }
                 for c in load("customers.json")
             ],
         )
-        conn.executemany(
-            "INSERT INTO policies VALUES (?, ?)",
-            [(p["policy_id"], json.dumps(p)) for p in load("policies.json")],
-        )
-        conn.executemany(
-            "INSERT INTO handlers VALUES (?, ?, ?, ?)",
+        conn.execute(
+            insert(db.policies),
             [
-                (h["handler_id"], h["name"], h["role"], h["can_approve_over_limit"])
+                {"policy_id": p["policy_id"], "record": json.dumps(p)}
+                for p in load("policies.json")
+            ],
+        )
+        conn.execute(
+            insert(db.handlers),
+            [
+                {
+                    "handler_id": h["handler_id"],
+                    "name": h["name"],
+                    "role": h["role"],
+                    "can_approve_over_limit": h["can_approve_over_limit"],
+                }
                 for h in load("handlers.json")
             ],
         )
-        conn.executemany(
-            INSERT_CLAIM,
+        conn.execute(
+            insert(db.claims),
             [
-                (
-                    c["claim_id"],
-                    position,
-                    c["policy_id"],
-                    c["customer_id"],
-                    c["claim_type"],
-                    c["submitted_on"],
-                    c["amount_claimed"],
-                    json.dumps({k: v for k, v in c.items() if k != "status"}),
-                )
+                {
+                    "claim_id": c["claim_id"],
+                    "position": position,
+                    "policy_id": c["policy_id"],
+                    "customer_id": c["customer_id"],
+                    "claim_type": c["claim_type"],
+                    "submitted_on": c["submitted_on"],
+                    "amount_claimed": c["amount_claimed"],
+                    "record": json.dumps({k: v for k, v in c.items() if k != "status"}),
+                    "status": "waiting",
+                    "attempts": 0,
+                }
                 for position, c in enumerate(load("claims.json"))
             ],
         )
-    conn.close()
 
 
 def seed_if_missing() -> None:
-    """Seed the database if it doesn't exist yet."""
-    if not db.path().exists():
+    """Seed the database if it has no claims table yet."""
+    with db.engine().connect() as conn:
+        missing = not inspect(conn).has_table("claims")
+    if missing:
         seed()
 
 
 if __name__ == "__main__":
     seed()
-    print(f"Seeded {db.path()}")
+    print(f"Seeded {db.engine().url.render_as_string(hide_password=True)}")
