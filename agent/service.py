@@ -4,20 +4,33 @@ picks that claim back up from where its thread paused and pays it.
 `npm run dev` starts it on port 8002 with the environment from `.env`.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import BackgroundTasks, FastAPI
 from langchain_core.language_models import BaseChatModel
 
-from agent import main, queue
+from agent import graph, main, queue
 
-app = FastAPI(title="UnderCover Agent")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Open the checkpointer's pool at the start, so the first sign-off doesn't
+    wait for it."""
+    graph.checkpointer()
+    yield
+
+
+app = FastAPI(title="UnderCover Agent", lifespan=lifespan)
 claim_model: BaseChatModel | None = None
 
 
 def resume(claim_id: str) -> None:
     """Carry on with a claim whose thread is paused for a sign-off. If it isn't
     paused yet, the running graph finds the sign-off itself."""
-    if main.waiting_for_sign_off(claim_id, claim_model):
-        print(queue.carry_on_one(claim_id, claim_model), flush=True)
+    print(
+        queue.carry_on_one(claim_id, claim_model, only_after_sign_off=True), flush=True
+    )
     main.flush_traces()
 
 

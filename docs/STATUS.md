@@ -1,41 +1,73 @@
 # Status
 
-The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`, and the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is being built to `docs/PLAN_DURABLE.md`: phases 1 to 5 (the payout rules and tracing, our records on Supabase, the backend's rules for sign-off and repeats, the claim agent as a LangGraph graph, and carrying on after a restart with the agent's service) are done.
+The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`; and durable state from `docs/DURABLE.md`, built to `docs/PLAN_DURABLE.md`. All six phases of durable state are done.
 
 ## What's built
 
-- `backend/`: FastAPI with SQLAlchemy Core: on Supabase's Postgres in the `undercover` schema when `DATABASE_URL` is set (`npm run dev` and `npm run seed` pass `.env`), with at most 4 connections, or on SQLite (`backend/undercover.db`, or the path in `UNDERCOVER_DB`) without it, as in the tests. It holds the claims queue, policies, customers and handlers from `data/`, and serves the policy wording, the numbered sections of the wording and the claims manual, and the agent's two sets of instructions (`backend/instructions/queue.md` for running the queue, `backend/instructions/claim.md` for working a claim). It also keeps each run of the queue, with its cap, to-do list and summary. It never reads `data/evals/` and leaves out `data/security/`.
-- The sign-off rule is in the backend: `pay_claim` refuses any amount over the $1,000 limit (from `data/company.json`) until a handler has signed off. `start_claim` saves the agent's thread id on the claim. A claim goes `waiting` → `in_progress` → `awaiting_sign_off` or `decided`. `sign_off_claim` records who signed off and when, puts the claim back `in_progress` and, once that is saved, tells the agent's service (`UNDERCOVER_AGENT`, or `http://127.0.0.1:8002`) so it can pay; the sign-off stands if the service can't be reached. The payment records the sign-off. A repeat of a decision or a payment already recorded counts as done and returns the claim; a different one is refused. When work on a claim fails, `release_claim` puts it back to `waiting` the first time and to `needs_handler` the second; an approval recorded but not paid goes to `awaiting_sign_off` for a handler to check and sign off.
-- `agent/`: the claim agent, LangChain's `create_agent` on OpenRouter (DeepSeek V4.1 Flash at low reasoning, or `MODEL_NAME`). Its tools reach the backend's API only: `get_claim`, `get_policy`, `get_customer`, `list_sections`, `read_section`, `calculate_payout` (the payout rules in `backend/payout.py`, through `work_out_payout`), `record_decision` and `pay_claim`; it looks up the sections of the wording and the manual it needs rather than reading whole documents. `ModelRetryMiddleware` retries a failed model call twice, and `ModelCallLimitMiddleware` stops it after 25 model calls. It fetches its instructions from the backend at the start of each claim and posts each step as it works. The entry point is `run(claim_id, thread_id)` in `agent/main.py`. When the Langfuse keys are in `.env`, each claim is traced in a Langfuse session named by its thread, such as `CLM-1001-241e61b0`, and each queue run in a session `run-<id>`. The agent reads `.env` only when started from the command line.
-- `agent/queue.py`: the queue agent, on the same model. Its tools are `list_waiting_claims`, `work_claim` (hands one claim to a fresh claim agent and gets back one line) and `write_todos` (stores the run's to-do list in the backend). `work_claim` enforces the run's cap and releases a claim whose claim agent fails or stops without a decision, so one bad claim never stops the run. Its own `MissedClaims` middleware sends it back, at most twice, if it tries to finish with a waiting claim within the cap. Its final message is stored as the run's summary.
-- `dashboard/`: React, Vite and TypeScript in the brand from `docs/BRAND.md`, light and dark. Three pages, on hash routes: the queue (`#/`), with the agent's latest run (its to-do list, each item to do, in progress, done or left for a handler, and its summary once finished) above every claim and where it stands, both refreshing every two seconds; a claim (`#/claims/CLM-1001`) in full, with the policy, the customer's earlier claims, the agent's decision and payment, its steps as it works (refreshing every second), and a sign-off panel when a payout over the limit is waiting; and the agent's instructions (`#/instructions`), read only, under "Running the queue" and "Working a claim". A claim left for a handler shows "Left for a handler" in Crimson.
-- `e2e/`: Playwright tests on their own database (`e2e/undercover-e2e.db`) and ports (backend 8001, dashboard 5174), seeded fresh each run, so `npm run check` never touches the data of `npm run dev`.
+- `backend/`: FastAPI with SQLAlchemy Core. When `DATABASE_URL` is set (`npm run dev` and `npm run seed` pass `.env`), it runs on Supabase's Postgres in the `undercover` schema, with at most 4 connections. Without it, it uses SQLite (`backend/undercover.db`, or the path in `UNDERCOVER_DB`), as the tests do. It holds the claims queue, policies, customers and handlers from `data/`, and serves the policy wording, the numbered sections of the wording and the claims manual, and the agent's two sets of instructions (`backend/instructions/queue.md` for running the queue, `backend/instructions/claim.md` for working a claim). It also keeps each run of the queue, with its cap, to-do list and summary. It never reads `data/evals/` and leaves out `data/security/`.
+- The payout rules are in `backend/payout.py`, behind `work_out_payout`. It takes the benefit, the lines of the claim and what others have paid, and returns the payout with each step of the calculation. The approval limit comes from `data/company.json`.
+- The sign-off rule is in the backend: `pay_claim` refuses any amount over the $1,000 limit until a handler has signed off.
+  - `start_claim` saves the agent's thread id on the claim. A claim goes `waiting` → `in_progress` → `awaiting_sign_off` or `decided`.
+  - `sign_off_claim` records who signed off and when, and puts the claim back `in_progress` with a step "Signed off by …". Once that is saved, it tells the agent's service (`UNDERCOVER_AGENT`, or `http://127.0.0.1:8002`) so the agent can pay. The sign-off stands if the service can't be reached.
+  - The payment records the sign-off.
+  - A repeat of a decision or a payment already recorded counts as done and returns the claim; a different one is refused with a 409.
+  - When work on a claim fails with an error, `release_claim` puts it back to `waiting` the first time and to `needs_handler` the second. An approval recorded but not paid goes to `awaiting_sign_off` for a handler to check and sign off.
+- `agent/graph.py`: the claim agent, a hand-written LangGraph graph on OpenRouter (DeepSeek V4.1 Flash at low reasoning, or `MODEL_NAME`).
+  - The model's node retries a failed call twice and stops after 30 model calls. Its tools (`agent/tools.py`) reach the backend's API only: `get_claim`, `get_policy`, `get_customer`, `list_sections`, `read_section`, `calculate_payout` and `record_decision`. Refusals go back to the model. It looks up the sections of the wording and the manual it needs rather than reading whole documents.
+  - After the model finishes, `check` reads the claim. An approval waiting for sign-off goes to `sign_off`, which waits with `interrupt()`. An approval in progress goes to `pay`, straight away or once signed off. The graph never applies the limit itself.
+  - Progress is saved after every step by the Postgres checkpointer in the `undercover` schema (`durability="sync"`, at most 2 connections per process), or in memory without `DATABASE_URL`.
+- `agent/main.py`: the entry points.
+  - `run(claim_id, thread_id)` works a claim in a new thread.
+  - `carry_on(claim_id)` picks a claim back up in its saved thread. It resumes after a sign-off, carries on from the last step after a stop, or does nothing while the claim still waits for its sign-off.
+  - It fetches the instructions from the backend at the start of each claim and posts each step as it works.
+  - With the Langfuse keys in `.env`, each claim is traced in a Langfuse session named by its thread, such as `CLM-1003-4e15d256`, including the work after a sign-off, and each queue run in a session `run-<id>`.
+  - The agent reads `.env` only when started from the command line.
+- `agent/queue.py`: the queue agent, LangChain's `create_agent` on the same model.
+  - Its tools are `list_waiting_claims`, `work_claim` (hands one claim to a fresh claim agent and gets back one line) and `write_todos` (stores the run's to-do list in the backend).
+  - `work_claim` enforces the run's cap and releases a claim whose claim agent fails with an error, so one bad claim never stops the run.
+  - Its own `MissedClaims` middleware sends it back, at most twice, if it tries to finish with a waiting claim within the cap.
+  - Its final message is stored as the run's summary.
+  - Every run first carries on with each claim left `in_progress` (stopped partway, or signed off while the agent was away), keeping the same thread and attempt count, and finishes a run that was stopped.
+- `agent/service.py`: the agent's service, FastAPI on port 8002. `resume_claim` answers at once and carries the claim on in the background, only if it is paused for a sign-off that has now been given.
+- `dashboard/`: React, Vite and TypeScript in the brand from `docs/BRAND.md`, light and dark. It has three pages, on hash routes:
+  - The queue (`#/`): the agent's latest run (its to-do list, each item to do, in progress, done or left for a handler, and its summary once finished) above every claim and where it stands, both refreshing every two seconds.
+  - A claim (`#/claims/CLM-1001`) in full: the policy, the customer's earlier claims, the agent's decision and payment, and its steps as it works (refreshing every second). When a payout over the limit is waiting, a "Sign off" panel appears. After a sign-off it shows who signed off and when while the agent pays. A claim left for a handler shows "Left for a handler" in Crimson.
+  - The agent's instructions (`#/instructions`), read only, under "Running the queue" and "Working a claim".
+- `e2e/`: Playwright tests on their own SQLite database (`e2e/undercover-e2e.db`) and ports (backend 8001, dashboard 5174), seeded fresh each run, with a stand-in for the agent's service on port 8003. So `npm run check` never touches Supabase or the services of `npm run dev`.
 
 ## Commands
 
 - `npm run dev`: starts the backend (port 8000, on Supabase from `.env`), the agent's service (port 8002) and the dashboard (http://localhost:5173). The backend seeds the database if it has no tables.
-- `npm run seed`: resets the queue on Supabase.
-- `uv run -m agent`: one run of the queue agent on every waiting claim, printing a line per claim and the summary. Needs the backend running.
+- `npm run seed`: resets the queue on Supabase, with every claim waiting, and clears the runs and the agent's saved threads. A decided claim is final, so reseed to run the queue again.
+- `uv run -m agent`: one run of the queue agent on every waiting claim, printing a line per claim and the summary. It first carries on with any claim left in progress. Needs `npm run dev` running.
 - `uv run -m agent --cap 5`: the same, capped at five claims; the rest stay waiting.
-- `uv run -m agent CLM-1001`: works one claim with a claim agent directly.
-- `uv run -m backend.seed`: resets the queue, with every claim waiting, and clears the runs. A decided claim is final, so reseed to run the queue again. A database made before the harness has no `runs` table, so reseed once after updating.
-- `npm run check`: every check.
+- `uv run -m agent CLM-1001`: works one claim with a claim agent directly, after carrying on with any claim left in progress.
+- `npm run check`: every check. It needs no `.env`.
 
 ## The last runs
 
-On December 9, 2026, after a reseed, `uv run -m agent --cap 5` on DeepSeek V4.1 Flash worked CLM-1001 to CLM-1005 in about 90 seconds: five approvals, four paid ($1,429.00) and CLM-1003 ($3,750.00) waiting for sign-off. The to-do list went from to do to in progress to done one claim at a time, and the other 20 claims stayed waiting. Each claim agent read wording sections 1, 9 and 10, the section for its benefit, and manual sections 5, 6, 7 and 9. On its own, `uv run -m agent CLM-1019` referred that claim as the customer's third in 12 months, noting it appears payable at $210.
+On December 13, 2026, on Supabase with DeepSeek V4.1 Flash:
 
-On December 4, 2026, the pilot's agent on GPT-6 Luna worked all 25 claims: 15 approvals, 6 declines and 4 referrals. The decisions haven't been scored against the handlers' decisions in `data/evals/`; that's for later.
+- After a reseed, `uv run -m agent --cap 5` worked five claims in about four minutes. CLM-1001 was approved and paid $420. CLM-1008 ($2,240) and CLM-1011 ($1,150) were approved and waited for sign-off. CLM-1018 was referred and CLM-1010 declined. The other 20 claims stayed waiting.
+- Signed off on the dashboard, both held claims showed as decided and paid with the handler and the time. After speeding up the sign-off path, the latest sign-off (CLM-1003, $3,750, by Dana Whitfield) showed as paid 4.7 seconds after the click. Its Langfuse session, `CLM-1003-4e15d256`, has a trace from before the sign-off and one from after it.
+- After a reseed, `uv run -m agent CLM-1001` was stopped with Ctrl-C after seven steps. The next `uv run -m agent CLM-1001` carried on in the same thread, `CLM-1001-2c745d76`, with the attempts still 0. It approved and paid $420 once, with 19 checkpoints in the thread.
+- Supabase showed at most 9 connections for the postgres user during these runs, against a limit of 12.
+
+The pilot's agent on GPT-6 Luna worked all 25 claims on December 4, 2026: 15 approvals, 6 declines and 4 referrals. The decisions haven't been scored against the handlers' decisions in `data/evals/`; that's for later.
 
 ## Known limits
 
-- A claim left `in_progress` by a crash of the whole process or Ctrl-C stays there until the next seed, and a run stopped that way has no summary. Surviving a crash is durable state, for a later build.
+- A handler can only sign off; rejecting a held payout comes later.
 - There's no way yet for a handler to decide a claim left for them.
+- The first sign-off after the agent's service starts takes a little longer while its connections open.
 
 ## The API
 
+The backend:
+
 | Operation | Route |
 |---|---|
+| `health` | `GET /api/health` |
 | `list_claims` | `GET /api/claims` |
 | `get_claim` | `GET /api/claims/{claim_id}` |
 | `get_policy` | `GET /api/policies/{policy_id}` |
@@ -50,9 +82,16 @@ On December 4, 2026, the pilot's agent on GPT-6 Luna worked all 25 claims: 15 ap
 | `get_latest_run` | `GET /api/runs/latest` |
 | `update_todos` | `PUT /api/runs/{run_id}/todos` |
 | `finish_run` | `POST /api/runs/{run_id}/finish` |
-| `release_claim` | `POST /api/claims/{claim_id}/release` |
 | `start_claim` | `POST /api/claims/{claim_id}/start` |
+| `release_claim` | `POST /api/claims/{claim_id}/release` |
 | `add_step` | `POST /api/claims/{claim_id}/steps` |
 | `record_decision` | `POST /api/claims/{claim_id}/decision` |
 | `pay_claim` | `POST /api/claims/{claim_id}/payment` |
 | `sign_off_claim` | `POST /api/claims/{claim_id}/sign-off` |
+
+The agent's service:
+
+| Operation | Route |
+|---|---|
+| `health` | `GET /health` |
+| `resume_claim` | `POST /claims/{claim_id}/resume` |

@@ -21,6 +21,8 @@ The agent works the whole queue in one run, choosing the order itself, and finis
 
 Problems are put right automatically. One bad claim never stops a run or leaves a claim stuck in progress. A claim that fails before it is decided goes back in the queue to be tried again, and a claim that fails twice is left for a handler. No claim is ever decided or paid twice. Before it finishes, the agent checks that it hasn't missed a waiting claim within its cap.
 
+When the agent approves a payout that needs a handler's sign-off, it waits for one, keeping everything it has worked out. As soon as a handler signs off, the agent picks the claim up where it stopped and pays it; if the agent isn't running then, it does so the next time it runs. If the agent is stopped partway through a claim, by a crash, a restart or Ctrl-C, it carries on with that claim from where it got to the next time it runs, and that doesn't count as a new attempt. A queue run that was stopped is finished by the next run.
+
 ## What the team needs to see
 
 - The queue, with where each claim stands: waiting, in progress, waiting for sign-off, decided or left for a handler.

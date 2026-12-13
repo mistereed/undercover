@@ -31,6 +31,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
 Conn = Annotated[Connection, Depends(db.session, scope="function")]
+Reader = Annotated[Connection, Depends(db.reading, scope="function")]
 
 
 class ClaimSummary(BaseModel):
@@ -225,21 +226,28 @@ def find_payment(conn: Connection, claim_id: str) -> Payment | None:
     return Payment(**row) if row else None
 
 
-def find_sign_off(conn: Connection, row: RowMapping) -> SignOffRecord | None:
-    """Return who signed off a claim's payout and when, if anyone has."""
-    if row["signed_off_by"] is None:
-        return None
-    name = conn.execute(
-        select(db.handlers.c.name).where(
-            db.handlers.c.handler_id == row["signed_off_by"]
-        )
-    ).scalar_one()
-    return SignOffRecord(signed_off_by=name, signed_off_at=row["signed_off_at"])
+CLAIM_QUERY = select(
+    db.claims,
+    db.policies.c.record.label("policy_record"),
+    db.customers.c.record.label("customer_record"),
+    db.handlers.c.name.label("signed_off_name"),
+).select_from(
+    db.claims.join(db.policies)
+    .join(db.customers)
+    .outerjoin(db.handlers, db.handlers.c.handler_id == db.claims.c.signed_off_by)
+)
 
 
 def claim_detail(conn: Connection, claim_id: str) -> ClaimDetail:
-    """Assemble a claim with its policy, customer, decision, steps and payment."""
-    row = find_claim(conn, claim_id)
+    """Assemble a claim with its policy, customer, decision, steps and payment, in
+    three queries, as each is a round trip to Supabase."""
+    row = (
+        conn.execute(CLAIM_QUERY.where(db.claims.c.claim_id == claim_id))
+        .mappings()
+        .first()
+    )
+    if row is None:
+        raise HTTPException(404, f"No claim {claim_id}")
     steps = conn.execute(
         select(db.steps.c.kind, db.steps.c.text, db.steps.c.at)
         .where(db.steps.c.claim_id == claim_id)
@@ -254,14 +262,19 @@ def claim_detail(conn: Connection, claim_id: str) -> ClaimDetail:
             policy_section=row["policy_section"],
             decided_at=row["decided_at"],
         )
+    sign_off = None
+    if row["signed_off_name"] is not None:
+        sign_off = SignOffRecord(
+            signed_off_by=row["signed_off_name"], signed_off_at=row["signed_off_at"]
+        )
     return ClaimDetail(
         claim_id=claim_id,
         status=row["status"],
         thread_id=row["thread_id"],
-        sign_off=find_sign_off(conn, row),
+        sign_off=sign_off,
         claim=json.loads(row["record"]),
-        policy=find_record(conn, "policy", row["policy_id"]),
-        customer=find_record(conn, "customer", row["customer_id"]),
+        policy=json.loads(row["policy_record"]),
+        customer=json.loads(row["customer_record"]),
         decision=decision,
         steps=[Step(**s) for s in steps],
         payment=find_payment(conn, claim_id),
@@ -287,25 +300,25 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/claims", operation_id="list_claims")
-def list_claims(conn: Conn) -> list[ClaimSummary]:
+def list_claims(conn: Reader) -> list[ClaimSummary]:
     """List every claim in queue order, with where it stands."""
     return [ClaimSummary(**r) for r in conn.execute(QUEUE_QUERY).mappings()]
 
 
 @app.get("/api/claims/{claim_id}", operation_id="get_claim")
-def get_claim(claim_id: str, conn: Conn) -> ClaimDetail:
+def get_claim(claim_id: str, conn: Reader) -> ClaimDetail:
     """Get one claim in full, with its policy, customer, decision, steps and payment."""
     return claim_detail(conn, claim_id)
 
 
 @app.get("/api/policies/{policy_id}", operation_id="get_policy")
-def get_policy(policy_id: str, conn: Conn) -> dict[str, Any]:
+def get_policy(policy_id: str, conn: Reader) -> dict[str, Any]:
     """Get one policy: its plan, add-ons, purchase date, trip and travelers."""
     return find_record(conn, "policy", policy_id)
 
 
 @app.post("/api/policies/{policy_id}/payout", operation_id="work_out_payout")
-def calculate_payout(policy_id: str, request: PayoutRequest, conn: Conn) -> Payout:
+def calculate_payout(policy_id: str, request: PayoutRequest, conn: Reader) -> Payout:
     """Work out the payout on an approved claim under this policy."""
     policy = find_record(conn, "policy", policy_id)
     return work_out_payout(
@@ -314,7 +327,7 @@ def calculate_payout(policy_id: str, request: PayoutRequest, conn: Conn) -> Payo
 
 
 @app.get("/api/customers/{customer_id}", operation_id="get_customer")
-def get_customer(customer_id: str, conn: Conn) -> dict[str, Any]:
+def get_customer(customer_id: str, conn: Reader) -> dict[str, Any]:
     """Get one customer, with their earlier claims."""
     return find_record(conn, "customer", customer_id)
 
@@ -326,7 +339,7 @@ def get_policy_wording() -> Document:
 
 
 @app.get("/api/handlers", operation_id="list_handlers")
-def list_handlers(conn: Conn) -> list[Handler]:
+def list_handlers(conn: Reader) -> list[Handler]:
     """List the claims handlers."""
     rows = conn.execute(select(db.handlers).order_by(db.handlers.c.handler_id))
     return [Handler(**r) for r in rows.mappings()]
@@ -387,7 +400,7 @@ def start_run(new: NewRun, conn: Conn) -> Run:
 
 
 @app.get("/api/runs/latest", operation_id="get_latest_run")
-def get_latest_run(conn: Conn) -> Run | None:
+def get_latest_run(conn: Reader) -> Run | None:
     """Get the newest run with its to-do list, or nothing before the first run."""
     run_id = conn.execute(select(func.max(db.runs.c.run_id))).scalar()
     return None if run_id is None else find_run(conn, run_id)
@@ -569,12 +582,15 @@ def sign_off_claim(
         raise HTTPException(404, f"No handler {sign_off.handler_id}")
     if not handler["can_approve_over_limit"]:
         raise HTTPException(403, f"{handler['name']} can't sign off over the limit")
+    when = db.now()
     set_claim(
         conn,
         claim_id,
         status="in_progress",
         signed_off_by=sign_off.handler_id,
-        signed_off_at=db.now(),
+        signed_off_at=when,
     )
+    text = f"Signed off by {handler['name']}. The agent pays it next."
+    add_claim_step(conn, claim_id, Step(kind="message", text=text, at=when))
     background.add_task(tell_agent, claim_id)
     return claim_detail(conn, claim_id)

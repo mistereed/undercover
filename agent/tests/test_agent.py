@@ -93,7 +93,6 @@ def test_an_approval_over_the_limit_waits_for_a_sign_off(api):
     assert state.next == ("sign_off",)
     assert state.values["payout"] == 1250
     assert len(state.values["messages"]) == 13
-    assert main.waiting_for_sign_off("CLM-1002", StubModel(messages=iter([])))
 
 
 def test_a_sign_off_resumes_the_thread_and_pays_once(api):
@@ -106,17 +105,17 @@ def test_a_sign_off_resumes_the_thread_and_pays_once(api):
     assert claim["payment"]["signed_off_by"] == "Dana Whitfield"
     assert claim["payment"]["signed_off_at"]
     assert texts(api, "CLM-1002")[-2:] == [
-        "Signed off by Dana Whitfield.",
+        "Signed off by Dana Whitfield. The agent pays it next.",
         "Paid $1,250.00.",
     ]
-    assert main.carry_on("CLM-1002", StubModel(messages=iter([]))) == ""
+    assert main.carry_on("CLM-1002", StubModel(messages=iter([]))) is None
     assert texts(api, "CLM-1002")[-1] == "Paid $1,250.00."
     assert thread_state("CLM-1002", "t2").next == ()
 
 
 def test_a_claim_still_waiting_for_its_sign_off_is_not_resumed(api):
     main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
-    assert main.carry_on("CLM-1002", StubModel(messages=iter([]))) == ""
+    assert main.carry_on("CLM-1002", StubModel(messages=iter([]))) is None
     assert api.get("/api/claims/CLM-1002").json()["status"] == "awaiting_sign_off"
 
 

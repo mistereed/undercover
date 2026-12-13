@@ -122,3 +122,4 @@ def test_the_backend_uses_supabase_with_a_database_url(monkeypatch):
     assert engine.url.drivername == "postgresql+psycopg"
     assert isinstance(engine.pool, QueuePool)
     assert engine.pool.size() == db.POOL_SIZE
+    assert engine.pool._recycle == db.POOL_RECYCLE_SECONDS  # noqa: SLF001

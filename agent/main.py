@@ -90,8 +90,6 @@ def node_steps(node: str, update: Any) -> list[tuple[str, str]]:
     if node == "__interrupt__":
         payout = update[0].value["payout"]
         return [("message", f"Waiting for a handler to sign off ${payout:,.2f}.")]
-    if node == "sign_off":
-        return [("message", f"Signed off by {update['signed_off_by']}.")]
     if node == "pay":
         return [("message", f"Paid ${update['payout']:,.2f}.")]
     return [s for m in (update or {}).get("messages", []) for s in steps(m)]
@@ -149,29 +147,32 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     return drive(claim_graph(llm), claim_id, thread_id, first_message(claim_id))
 
 
-def carry_on(claim_id: str, llm: BaseChatModel | None = None) -> str:
+def carry_on(
+    claim_id: str,
+    llm: BaseChatModel | None = None,
+    *,
+    only_after_sign_off: bool = False,
+) -> str | None:
     """Carry on with a claim from its thread's last checkpoint: resume it after a
-    sign-off, or after a stop partway. Return the agent's last message."""
+    sign-off, or after a stop partway. Only after a sign-off, for the agent's service,
+    which leaves a thread that isn't paused to the graph still running it. Return the
+    agent's last message, or None when there was nothing to carry on."""
     record = graph.claim(claim_id)
     thread_id = record["thread_id"]
+    if thread_id is None:
+        return None
     claim_graph_ = claim_graph(llm)
     state = claim_graph_.get_state(thread(thread_id))
     if state.interrupts:
         if record["sign_off"] is None:
-            return ""
+            return None
         start: Any = Command(resume=record["sign_off"])
+    elif only_after_sign_off:
+        return None
     elif state.next:
         start = None
     elif not state.values:
         start = first_message(claim_id)
     else:
-        return ""
+        return None
     return drive(claim_graph_, claim_id, thread_id, start)
-
-
-def waiting_for_sign_off(claim_id: str, llm: BaseChatModel | None = None) -> bool:
-    """Say whether a claim's thread is paused, waiting for a handler's sign-off."""
-    thread_id = graph.claim(claim_id)["thread_id"]
-    if thread_id is None:
-        return False
-    return bool(claim_graph(llm).get_state(thread(thread_id)).interrupts)

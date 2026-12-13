@@ -30,6 +30,7 @@ from sqlalchemy import (
 DEFAULT_PATH = Path(__file__).parent / "undercover.db"
 SCHEMA = "undercover"
 POOL_SIZE = 4
+POOL_RECYCLE_SECONDS = 300
 
 metadata = MetaData()
 
@@ -148,7 +149,7 @@ def engine_for(database_url: str) -> Engine:
         database_url,
         pool_size=POOL_SIZE,
         max_overflow=0,
-        pool_pre_ping=True,
+        pool_recycle=POOL_RECYCLE_SECONDS,
         connect_args={"options": f"-c search_path={SCHEMA}"},
     )
 
@@ -161,6 +162,13 @@ def engine() -> Engine:
 def session() -> Iterator[Connection]:
     """Yield a connection that commits on success and rolls back on an error."""
     with engine().begin() as conn:
+        yield conn
+
+
+def reading() -> Iterator[Connection]:
+    """Yield a connection for reads only, with no transaction: on Supabase each
+    BEGIN and COMMIT is a round trip."""
+    with engine().execution_options(isolation_level="AUTOCOMMIT").connect() as conn:
         yield conn
 
 

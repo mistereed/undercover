@@ -156,6 +156,9 @@ def test_sign_off_records_the_handler_and_puts_the_claim_back_in_progress(client
     assert claim["sign_off"]["signed_off_by"] == "Dana Whitfield"
     assert claim["sign_off"]["signed_off_at"]
     assert claim["payment"] is None
+    assert claim["steps"][-1]["text"] == (
+        "Signed off by Dana Whitfield. The agent pays it next."
+    )
     assert sign_off(client).status_code == 409
 
 

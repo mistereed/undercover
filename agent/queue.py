@@ -73,16 +73,19 @@ def release(claim_id: str, reason: str) -> str:
     return f"{claim_id}  {RELEASED[status]}: {reason}"
 
 
-def settle(claim_id: str, work: Callable[[], str]) -> str:
+def settle(claim_id: str, work: Callable[[], str | None]) -> str:
     """Do some work on a claim and sum it up; release the claim if the work fails or
     ends without a decision. A stop such as Ctrl-C isn't a failure: the claim stays
-    in progress, and the next run carries on from its last step."""
+    in progress, and the next run carries on from its last step. Work that finds
+    nothing to do (None) leaves the claim as it is."""
     try:
-        work()
+        done = work()
     except Exception as error:  # noqa: BLE001 - any failure releases the claim
         reason = f"{type(error).__name__}: {error}"[:REASON_LENGTH]
         return release(claim_id, reason)
     claim = get_claim(claim_id)
+    if done is None:
+        return line(claim)
     if claim["status"] == "in_progress" and claim["decision"] is None:
         return release(claim_id, "The claim agent finished without a decision.")
     return line(claim)
@@ -95,9 +98,17 @@ def work_one(claim_id: str, llm: BaseChatModel | None = None) -> str:
     )
 
 
-def carry_on_one(claim_id: str, llm: BaseChatModel | None = None) -> str:
+def carry_on_one(
+    claim_id: str,
+    llm: BaseChatModel | None = None,
+    *,
+    only_after_sign_off: bool = False,
+) -> str:
     """Carry on with a claim in its own thread, from where it got to."""
-    return settle(claim_id, lambda: main.carry_on(claim_id, llm))
+    return settle(
+        claim_id,
+        lambda: main.carry_on(claim_id, llm, only_after_sign_off=only_after_sign_off),
+    )
 
 
 def carry_on_stopped(claim_model: ClaimModel = lambda _: None) -> list[str]:

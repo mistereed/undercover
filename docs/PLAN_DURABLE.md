@@ -178,18 +178,36 @@ Nothing the product does changes.
 
 **Why:** the tests run on SQLite, an in-memory saver and stub models. This is the first time the graph, the checkpointer on Supabase, the service and the dashboard work together for real. The cap keeps it to a few cents.
 
-- [ ] After `npm run seed`, with `npm run dev` running, `uv run -m agent --cap 5` on DeepSeek V4.1 Flash works five claims, and a claim over the limit (CLM-1003 last time) waits for sign-off
-- [ ] Signed off on the dashboard through the Playwright MCP server, that claim shows as decided and paid within five seconds, with the handler and the time
-- [ ] After a reseed, a run killed with Ctrl-C after a claim's first steps carries on with the same thread on the next `uv run -m agent`, with the attempts unchanged and one decision; the claim's thread id and its checkpoints are checked through the Supabase MCP server
-- [ ] During the live run, `SELECT count(*) FROM pg_stat_activity WHERE usename = 'postgres'` through the Supabase MCP server never shows more than 12
-- [ ] Through Langfuse's API, the held claim's session has traces from before and after the sign-off
-- [ ] No claim was decided or paid twice, and none is left `in_progress`
-- [ ] Updates to the documents:
+- [x] After `npm run seed`, with `npm run dev` running, `uv run -m agent --cap 5` on DeepSeek V4.1 Flash works five claims, and a claim over the limit (CLM-1003 last time) waits for sign-off
+- [x] Signed off on the dashboard through the Playwright MCP server, that claim shows as decided and paid within five seconds, with the handler and the time
+- [x] After a reseed, a run killed with Ctrl-C after a claim's first steps carries on with the same thread on the next `uv run -m agent`, with the attempts unchanged and one decision; the claim's thread id and its checkpoints are checked through the Supabase MCP server
+- [x] During the live run, `SELECT count(*) FROM pg_stat_activity WHERE usename = 'postgres'` through the Supabase MCP server never shows more than 12
+- [x] Through Langfuse's API, the held claim's session has traces from before and after the sign-off
+- [x] No claim was decided or paid twice, and none is left `in_progress`
+- [x] Updates to the documents:
   - `docs/SPEC.md`: its section on working the queue says the agent waits for a sign-off and carries on after one or after a restart, and its Rules are unchanged
   - `docs/TECH_STACK.md`: describes the graph, Supabase with SQLAlchemy Core, the checkpointer, the agent's service and Langfuse
   - `docs/PROCESS.md`: says `npm run dev` starts three parts and `npm run seed` seeds Supabase
   - `docs/STATUS.md`: describes the product as it now is, with every command
-- [ ] `npm run check` is green, and the walkthrough of each phase, its key files and its main design choices is in the final report
+- [x] `npm run check` is green, and the walkthrough of each phase, its key files and its main design choices is in the final report
+
+**Results, December 13, 2026:**
+- The capped run worked CLM-1001 (approved, paid $420), CLM-1008 ($2,240) and CLM-1011 ($1,150), both approved and held for sign-off, CLM-1018 (referred) and CLM-1010 (declined).
+- The first sign-off took 9.5 seconds to show as paid. To bring it under five seconds:
+  - the claim page reads in 3 queries
+  - reads use no transaction
+  - the pool's pre-ping became a recycle every 5 minutes
+  - the backend writes the sign-off step
+  - the service resumes after a single read
+  - the service opens its checkpointer at startup
+
+  After a reseed, CLM-1003 ($3,750) showed as paid 4.7 seconds after Dana Whitfield's sign-off.
+- The Playwright MCP server's browser was held by another session, so the dashboard was driven by a Playwright script in Node instead, clicking the same button.
+- The Supabase MCP server wasn't authenticated, so the thread, the checkpoints and the connection count were checked with read-only queries over the app's own connection.
+  - The Ctrl-C run kept thread `CLM-1001-2c745d76` with 19 checkpoints and attempts 0.
+  - `pg_stat_activity` for the postgres user peaked at 9, sampled every two seconds. That includes `pg_net` and the sampler's own connection.
+- Langfuse Cloud has retired its v3 traces API, so the sessions were read through the v2 observations API. Session `CLM-1003-4e15d256` has a trace at 20:52:02, before the sign-off at 20:52:35, and one at 20:52:37, after it.
+- No claim had two decisions or two payments, and none was left `in_progress`.
 
 ## Before implementing
 
