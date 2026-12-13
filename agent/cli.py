@@ -3,7 +3,13 @@
 import argparse
 
 from agent import main, tools
-from agent.queue import run_queue, waiting_claims, work_one
+from agent.queue import (
+    carry_on_stopped,
+    finish_stopped_run,
+    run_queue,
+    waiting_claims,
+    work_one,
+)
 
 
 def work(claim_id: str) -> str:
@@ -30,7 +36,13 @@ def run(args: list[str]) -> None:
 
 
 def work_queue(claim_ids: list[str], cap: int | None) -> None:
-    """Work the claims named, or run the queue capped at a number of claims."""
+    """Carry on with any claim left in progress, then work the claims named, or run
+    the queue capped at a number of claims."""
+    for carried_on in carry_on_stopped():
+        print(f"Carried on: {carried_on}", flush=True)
+    finished = finish_stopped_run()
+    if finished:
+        print(finished, flush=True)
     for claim_id in claim_ids:
         print(work(claim_id), flush=True)
     if claim_ids:

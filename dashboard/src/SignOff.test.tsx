@@ -14,9 +14,7 @@ async function chooseDana() {
   fireEvent.change(screen.getByRole("combobox"), {
     target: { value: "HND-01" },
   });
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sign off and pay $3,750.00" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Sign off $3,750.00" }));
 }
 
 it("lists only the handlers who can sign off", async () => {
@@ -27,7 +25,7 @@ it("lists only the handlers who can sign off", async () => {
   ).toBeDefined();
   expect(screen.queryByRole("option", { name: "Marcus Oyelaran" })).toBeNull();
   const button = screen.getByRole("button", {
-    name: "Sign off and pay $3,750.00",
+    name: "Sign off $3,750.00",
   });
   expect((button as HTMLButtonElement).disabled).toBe(true);
 });

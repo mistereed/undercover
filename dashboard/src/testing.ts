@@ -53,6 +53,8 @@ export function claimDetail(overrides: Record<string, unknown> = {}) {
   return {
     claim_id: "CLM-1003",
     status: "waiting",
+    thread_id: null,
+    sign_off: null,
     claim: {
       claim_id: "CLM-1003",
       claim_type: "emergency_medical",

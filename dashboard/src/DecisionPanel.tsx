@@ -1,10 +1,15 @@
-import type { Decision, Payment } from "./api";
+import type { Decision, Payment, SignOffRecord } from "./api";
 import { dateTime, decisionLabel, money } from "./format";
 
 export function DecisionPanel({
   decision,
   payment,
-}: Readonly<{ decision: Decision; payment: Payment | null }>) {
+  signOff,
+}: Readonly<{
+  decision: Decision;
+  payment: Payment | null;
+  signOff: SignOffRecord | null;
+}>) {
   return (
     <section className="panel">
       <h2>The agent's decision</h2>
@@ -23,6 +28,12 @@ export function DecisionPanel({
         )}
       </dl>
       <p className="reason">{decision.reason}</p>
+      {signOff && !payment && (
+        <p className="paid">
+          Signed off by {signOff.signed_off_by} on{" "}
+          {dateTime(signOff.signed_off_at)}. Waiting for the agent to pay it.
+        </p>
+      )}
       {payment && (
         <p className="paid">
           Paid {money(payment.amount)} on {dateTime(payment.paid_at)}

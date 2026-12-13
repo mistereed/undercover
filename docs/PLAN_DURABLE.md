@@ -158,19 +158,19 @@ Nothing the product does changes.
 - On the dashboard:
   - the sign-off button reads "Sign off $3,750.00"
   - a claim signed off but not yet paid shows "Signed off by Dana Whitfield. Waiting for the agent to pay it." and shows as in progress
-- An end-to-end stand-in for the agent's service on port 8003 (`e2e/agent-stand-in.mjs`), which records what it's sent
+- An end-to-end stand-in for the agent's service on port 8003 (`e2e/agent-stand-in.ts`, run by Node directly, so `tsc` and ESLint check it with the other e2e files), which records what it's sent
 
 **Why now:** this is the brief's main change. With the graph and its checkpoints in place, carrying on is a matter of finding the thread and choosing how to start it again. The service is how a sign-off reaches the agent.
 
-- [ ] A test of a stop partway: a stub model that raises `KeyboardInterrupt` after the claim's first steps (which `work_one` doesn't catch, as with Ctrl-C) leaves the claim `in_progress`; the next run carries it on with the same thread, the attempts unchanged and one decision
-- [ ] A test: a claim that fails with an error is released as today and started again on a new thread from a clean start
-- [ ] A test: a claim signed off while no agent was running is paid by the next `uv run -m agent`, before any new claim is started
-- [ ] A test: a queue run with no finish time is finished, with a note, by the next run
-- [ ] Tests of the service on a stub model: `resume_claim` on a claim paused at sign-off returns at once and the claim is paid; on a claim not yet paused it does nothing
-- [ ] vitest tests for the sign-off button and the signed-off-but-unpaid note
-- [ ] A Playwright test: a claim set up through the API as an approval over the limit, signed off on the dashboard, shows as in progress with the sign-off, and the stand-in on port 8003 received that claim id; the test never reaches port 8002
-- [ ] `npm run dev` starts the backend, the agent's service and the dashboard, and `curl http://127.0.0.1:8002/health` answers
-- [ ] `npm run check` is green with `.env` moved out of the way
+- [x] A test of a stop partway: a stub model that raises `KeyboardInterrupt` after the claim's first steps (which `work_one` doesn't catch, as with Ctrl-C) leaves the claim `in_progress`; the next run carries it on with the same thread, the attempts unchanged and one decision
+- [x] A test: a claim that fails with an error is released as today and started again on a new thread from a clean start
+- [x] A test: a claim signed off while no agent was running is paid by the next `uv run -m agent`, before any new claim is started
+- [x] A test: a queue run with no finish time is finished, with a note, by the next run
+- [x] Tests of the service on a stub model: `resume_claim` on a claim paused at sign-off returns at once and the claim is paid; on a claim not yet paused it does nothing
+- [x] vitest tests for the sign-off button and the signed-off-but-unpaid note
+- [x] A Playwright test: a claim set up through the API as an approval over the limit, signed off on the dashboard, shows as in progress with the sign-off, and the stand-in on port 8003 received that claim id; the test never reaches port 8002
+- [x] `npm run dev` starts the backend, the agent's service and the dashboard, and `curl http://127.0.0.1:8002/health` answers
+- [x] `npm run check` is green with `.env` moved out of the way
 
 ## Phase 6: A live run, and handover
 

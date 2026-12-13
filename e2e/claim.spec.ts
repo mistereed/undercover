@@ -13,7 +13,7 @@ test("a claim opens from the queue", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("a handler signs off a payout over the limit", async ({
+test("a handler's sign-off reaches the agent's service", async ({
   page,
   request,
 }) => {
@@ -36,14 +36,19 @@ test("a handler signs off a payout over the limit", async ({
   await page.goto("/#/claims/CLM-1010");
   await expect(page.locator(".state")).toHaveText("Waiting for sign-off");
   await page.getByRole("combobox").selectOption({ label: "Dana Whitfield" });
-  await page
-    .getByRole("button", { name: "Sign off and pay $1,250.00" })
-    .click();
-  await expect(page.getByText(/signed off by Dana Whitfield/)).toBeVisible();
-  await expect(page.locator(".state")).toHaveText("Decided");
+  await page.getByRole("button", { name: "Sign off $1,250.00" }).click();
+  await expect(
+    page.getByText(
+      /Signed off by Dana Whitfield on .*\. Waiting for the agent to pay it\./,
+    ),
+  ).toBeVisible();
+  await expect(page.locator(".state")).toHaveText("In progress");
   await expect(
     page.getByRole("heading", { name: "Sign-off needed" }),
   ).toBeHidden();
+
+  const agent = await request.get("http://127.0.0.1:8003/calls");
+  expect(await agent.json()).toEqual(["CLM-1010"]);
 });
 
 test("the instructions are read only", async ({ page }) => {

@@ -1,6 +1,6 @@
 # Status
 
-The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`, and the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is being built to `docs/PLAN_DURABLE.md`: phases 1 to 4 (the payout rules and tracing, our records on Supabase, the backend's rules for sign-off and repeats, and the claim agent as a LangGraph graph) are done.
+The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`, and the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is being built to `docs/PLAN_DURABLE.md`: phases 1 to 5 (the payout rules and tracing, our records on Supabase, the backend's rules for sign-off and repeats, the claim agent as a LangGraph graph, and carrying on after a restart with the agent's service) are done.
 
 ## What's built
 
@@ -13,7 +13,7 @@ The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`, and
 
 ## Commands
 
-- `npm run dev`: starts the backend (port 8000, on Supabase from `.env`) and the dashboard (http://localhost:5173). The backend seeds the database if it has no tables.
+- `npm run dev`: starts the backend (port 8000, on Supabase from `.env`), the agent's service (port 8002) and the dashboard (http://localhost:5173). The backend seeds the database if it has no tables.
 - `npm run seed`: resets the queue on Supabase.
 - `uv run -m agent`: one run of the queue agent on every waiting claim, printing a line per claim and the summary. Needs the backend running.
 - `uv run -m agent --cap 5`: the same, capped at five claims; the rest stay waiting.

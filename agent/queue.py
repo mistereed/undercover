@@ -73,10 +73,12 @@ def release(claim_id: str, reason: str) -> str:
     return f"{claim_id}  {RELEASED[status]}: {reason}"
 
 
-def work_one(claim_id: str, llm: BaseChatModel | None = None) -> str:
-    """Work one waiting claim with a fresh claim agent; release it if anything fails."""
+def settle(claim_id: str, work: Callable[[], str]) -> str:
+    """Do some work on a claim and sum it up; release the claim if the work fails or
+    ends without a decision. A stop such as Ctrl-C isn't a failure: the claim stays
+    in progress, and the next run carries on from its last step."""
     try:
-        main.run(claim_id, f"{claim_id}-{uuid4().hex[:8]}", llm)
+        work()
     except Exception as error:  # noqa: BLE001 - any failure releases the claim
         reason = f"{type(error).__name__}: {error}"[:REASON_LENGTH]
         return release(claim_id, reason)
@@ -84,6 +86,43 @@ def work_one(claim_id: str, llm: BaseChatModel | None = None) -> str:
     if claim["status"] == "in_progress" and claim["decision"] is None:
         return release(claim_id, "The claim agent finished without a decision.")
     return line(claim)
+
+
+def work_one(claim_id: str, llm: BaseChatModel | None = None) -> str:
+    """Work one waiting claim with a fresh claim agent in a new thread."""
+    return settle(
+        claim_id, lambda: main.run(claim_id, f"{claim_id}-{uuid4().hex[:8]}", llm)
+    )
+
+
+def carry_on_one(claim_id: str, llm: BaseChatModel | None = None) -> str:
+    """Carry on with a claim in its own thread, from where it got to."""
+    return settle(claim_id, lambda: main.carry_on(claim_id, llm))
+
+
+def carry_on_stopped(claim_model: ClaimModel = lambda _: None) -> list[str]:
+    """Carry on with every claim left in progress: stopped partway, or signed off
+    while the agent was away."""
+    with tools.backend() as client:
+        claims = client.get("/api/claims").json()
+    stopped = [c["claim_id"] for c in claims if c["status"] == "in_progress"]
+    return [carry_on_one(c, claim_model(c)) for c in stopped]
+
+
+def finish_stopped_run() -> str | None:
+    """Finish the latest queue run if it was stopped before its summary."""
+    with tools.backend() as client:
+        latest = client.get("/api/runs/latest").json()
+        if latest is None or latest["finished_at"] is not None:
+            return None
+        summary = (
+            "This run was stopped before it finished."
+            " The next run carried on with its claims and the rest of the queue."
+        )
+        client.post(
+            f"/api/runs/{latest['run_id']}/finish", json={"summary": summary}
+        ).raise_for_status()
+    return f"Finished run {latest['run_id']}, which was stopped."
 
 
 @dataclass

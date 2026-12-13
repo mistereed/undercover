@@ -92,8 +92,30 @@ it("offers a sign-off when the payout is over the limit", async () => {
   render(<ClaimPage claimId="CLM-1003" />);
   expect(await screen.findByText("Sign-off needed")).toBeDefined();
   expect(
-    screen.getByRole("button", { name: "Sign off and pay $3,750.00" }),
+    screen.getByRole("button", { name: "Sign off $3,750.00" }),
   ).toBeDefined();
+});
+
+it("shows a sign-off waiting for the agent to pay", async () => {
+  stubApi({
+    [URL]: claimDetail({
+      status: "in_progress",
+      decision: OVER_LIMIT_DECISION,
+      thread_id: "CLM-1003-1a2b3c4d",
+      sign_off: {
+        signed_off_by: "Dana Whitfield",
+        signed_off_at: "2026-12-13T21:00:00+00:00",
+      },
+    }),
+  });
+  render(<ClaimPage claimId="CLM-1003" />);
+  expect(
+    await screen.findByText(
+      /Signed off by Dana Whitfield on .*\. Waiting for the agent to pay it\./,
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText("Sign-off needed")).toBeNull();
+  expect(screen.getByText("In progress")).toBeDefined();
 });
 
 it("says when the claim can't be loaded", async () => {

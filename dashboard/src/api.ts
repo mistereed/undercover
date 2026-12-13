@@ -94,9 +94,16 @@ export interface Payment {
   paid_at: string;
 }
 
+export interface SignOffRecord {
+  signed_off_by: string;
+  signed_off_at: string;
+}
+
 export interface ClaimDetail {
   claim_id: string;
   status: Status;
+  thread_id: string | null;
+  sign_off: SignOffRecord | null;
   claim: ClaimRecord;
   policy: Policy;
   customer: Customer;

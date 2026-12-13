@@ -37,7 +37,8 @@ export function SignOff({
       <h2>Sign-off needed</h2>
       <p>
         The agent approved a payout of {money(payout)}, over the $1,000.00
-        limit. The payment waits until a handler signs off.
+        limit. The payment waits until a handler signs off, and then the agent
+        pays it.
       </p>
       <form onSubmit={submit}>
         <label>
@@ -58,7 +59,7 @@ export function SignOff({
           </select>
         </label>
         <button type="submit" disabled={sending || handlerId === ""}>
-          Sign off and pay {money(payout)}
+          Sign off {money(payout)}
         </button>
       </form>
       {error && <p className="alert">{error}</p>}
