@@ -206,6 +206,11 @@ Nothing the product does changes.
 - The Supabase MCP server wasn't authenticated, so the thread, the checkpoints and the connection count were checked with read-only queries over the app's own connection.
   - The Ctrl-C run kept thread `CLM-1001-2c745d76` with 19 checkpoints and attempts 0.
   - `pg_stat_activity` for the postgres user peaked at 9, sampled every two seconds. That includes `pg_net` and the sampler's own connection.
+  - Once the Supabase MCP server was authenticated, the checks were redone through it, read-only, after a further reseed and run.
+    - CLM-1001 was on thread `CLM-1001-bcad2c19` with 15 checkpoints, attempts 0, one decision and one payment.
+    - CLM-1003 was on `CLM-1003-121dd9d2` with 20 checkpoints, signed off by Marcus Oyelaran and paid once.
+    - No claim had been decided or paid twice, and none was left `in_progress`.
+  - Supabase's advisor flags Row Level Security as off on the `undercover` tables. The `anon` and `authenticated` roles have no privileges on any `undercover` table, and the app connects as `postgres`, so it was left for the security build.
 - Langfuse Cloud has retired its v3 traces API, so the sessions were read through the v2 observations API. Session `CLM-1003-4e15d256` has a trace at 20:52:02, before the sign-off at 20:52:35, and one at 20:52:37, after it.
 - No claim had two decisions or two payments, and none was left `in_progress`.
 
