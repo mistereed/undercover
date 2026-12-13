@@ -7,11 +7,17 @@ from sqlalchemy import Connection, insert, inspect, text
 from backend import db
 from backend.records import load
 
+CHECKPOINT_TABLES = ["checkpoint_writes", "checkpoint_blobs", "checkpoints"]
+
 
 def create_tables(conn: Connection) -> None:
-    """Drop and create our tables, in their own schema on Postgres."""
+    """Drop and create our tables, in their own schema on Postgres, and empty the
+    agent's saved threads so none survives a reseed."""
     if db.is_postgres(conn):
         conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {db.SCHEMA}"))
+        for table in CHECKPOINT_TABLES:
+            if inspect(conn).has_table(table):
+                conn.execute(text(f"DELETE FROM {table}"))  # noqa: S608 - our names
     db.metadata.drop_all(conn)
     db.metadata.create_all(conn)
 

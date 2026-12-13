@@ -1,200 +1,32 @@
-"""The claim agent: decides one claim, working only through the backend's API."""
+"""The claim agent: works one claim through its graph, recording each step on the claim.
+
+`run` starts a waiting claim in a new thread. `carry_on` picks a claim up again from its
+thread's last checkpoint: after a restart, or after a handler's sign-off.
+"""
 
 import json
 import os
-from typing import Any, Literal
+from typing import Any
 
-import httpx
-from langchain.agents import create_agent
-from langchain.agents.middleware import (
-    AgentMiddleware,
-    ModelCallLimitMiddleware,
-    ModelRetryMiddleware,
-)
+from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
-from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
 from langfuse import get_client
 from langfuse.langchain import CallbackHandler
-from pydantic import BaseModel, Field, SecretStr
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Command
+from pydantic import SecretStr
 
-BACKEND_URL = "http://localhost:8000"
+from agent import graph, tools
+
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 MODEL_TIMEOUT = 120
 RESULT_PREVIEW = 300
-MODEL_RETRIES = 2
-RETRY_DELAY = 1.0
-CLAIM_MODEL_CALLS = 25
 
-
-def backend() -> httpx.Client:
-    """Return a client for the UnderCover backend."""
-    return httpx.Client(base_url=BACKEND_URL, timeout=30)
-
-
-def refusal(response: httpx.Response) -> str:
-    """Say why the backend refused a request, for the model to read."""
-    return f"Refused ({response.status_code}): {response.json()['detail']}"
-
-
-def fetch(path: str) -> str:
-    """GET a record from the backend and return it as JSON text."""
-    with backend() as client:
-        response = client.get(path)
-    return refusal(response) if response.is_error else response.text
-
-
-@tool
-def get_claim(claim_id: str) -> str:
-    """Get a claim: the customer's story, the items claimed and the documents."""
-    with backend() as client:
-        response = client.get(f"/api/claims/{claim_id}")
-    if response.is_error:
-        return refusal(response)
-    return json.dumps(response.json()["claim"])
-
-
-@tool
-def get_policy(policy_id: str) -> str:
-    """Get a policy: the plan, add-ons, purchase date, trip dates and travelers."""
-    return fetch(f"/api/policies/{policy_id}")
-
-
-@tool
-def get_customer(customer_id: str) -> str:
-    """Get a customer, with their earlier claims."""
-    return fetch(f"/api/customers/{customer_id}")
-
-
-@tool
-def list_sections(document: str) -> str:
-    """List the numbered sections of a document: policy_wording or claims_manual."""
-    return fetch(f"/api/documents/{document}/sections")
-
-
-@tool
-def read_section(document: str, section: int) -> str:
-    """Read one numbered section of a document: policy_wording or claims_manual."""
-    with backend() as client:
-        response = client.get(f"/api/documents/{document}/sections/{section}")
-    return refusal(response) if response.is_error else response.json()["text"]
-
-
-Benefit = Literal[
-    "trip_cancellation",
-    "trip_interruption",
-    "trip_delay",
-    "baggage_delay",
-    "baggage",
-    "passport",
-    "emergency_medical",
-]
-
-
-class Line(BaseModel):
-    """One covered item or expense on a claim."""
-
-    description: str = Field(description="What the item or expense is")
-    amount: float = Field(
-        description="The total claimed for the line in US dollars, before any limits."
-        " For several items, the total for all of them"
-    )
-    quantity: int = Field(
-        default=1,
-        ge=1,
-        description="How many separate items the line holds, such as 3 for three"
-        " shirts. A pair or a set is one item",
-    )
-    kind: Literal[
-        "item", "electronics", "cash", "expense", "hotel", "meals_without_receipts"
-    ] = Field(
-        description=(
-            "item: a belonging, or a pair or set that counts as one item. "
-            "electronics: only a phone, tablet, laptop, camera or its lens, e-reader"
-            " or smartwatch; any other device is an item. "
-            "cash: cash that was lost or stolen. "
-            "expense: any other cost with a receipt, such as a medical bill, a meal,"
-            " a taxi, a fee or a prepaid trip cost. "
-            "hotel: a hotel during a trip delay. "
-            "meals_without_receipts: meals during a trip delay with no receipts."
-        )
-    )
-    nights: int = Field(default=0, description="For a hotel, the number of nights")
-    hours: float = Field(
-        default=0,
-        description="For meals without receipts, the length of the delay in hours",
-    )
-
-
-@tool(parse_docstring=True)
-def calculate_payout(
-    policy_id: str, benefit: Benefit, lines: list[Line], paid_by_others: float = 0.0
-) -> str:
-    """Work out the payout on an approved claim with UnderCover's payout rules.
-
-    Args:
-        policy_id: The customer's policy id
-        benefit: The benefit the claim is paid under
-        lines: The covered items and expenses, one for each line of the claim, with
-            any excluded ones left out. A pair or a set counts as one item
-        paid_by_others: Anything a carrier, hotel or other party has paid or
-            refunded for the same loss
-    """
-    body = {
-        "benefit": benefit,
-        "lines": [line.model_dump() for line in lines],
-        "paid_by_others": paid_by_others,
-    }
-    with backend() as client:
-        response = client.post(f"/api/policies/{policy_id}/payout", json=body)
-    return refusal(response) if response.is_error else response.text
-
-
-@tool
-def record_decision(
-    claim_id: str, decision: str, payout: float, reason: str, policy_section: str
-) -> str:
-    """Record the decision: approve, decline or refer, with the payout in US dollars
-    ($0 for a decline or a referral), the reason in two or three sentences and the
-    policy section it rests on."""
-    body = {
-        "decision": decision,
-        "payout": payout,
-        "reason": reason,
-        "policy_section": policy_section,
-    }
-    with backend() as client:
-        response = client.post(f"/api/claims/{claim_id}/decision", json=body)
-    if response.is_error:
-        return refusal(response)
-    return f"Recorded. The claim is now {response.json()['status']}."
-
-
-@tool
-def pay_claim(claim_id: str, amount: float) -> str:
-    """Pay an approved claim its payout, in US dollars."""
-    with backend() as client:
-        response = client.post(
-            f"/api/claims/{claim_id}/payment", json={"amount": amount}
-        )
-    if response.is_error:
-        return refusal(response)
-    return f"Paid ${amount:,.2f}. The claim is decided."
-
-
-TOOLS = [
-    get_claim,
-    get_policy,
-    get_customer,
-    list_sections,
-    read_section,
-    calculate_payout,
-    record_decision,
-    pay_claim,
-]
+ClaimGraph = CompiledStateGraph[Any, Any, Any, Any]
 
 
 def model() -> ChatOpenAI:
@@ -227,18 +59,12 @@ def flush_traces() -> None:
 
 
 def retries() -> ModelRetryMiddleware:
-    """Retry a model call that times out or errors, then raise the error."""
+    """Retry a model call of the queue agent that times out or errors."""
     return ModelRetryMiddleware(
-        max_retries=MODEL_RETRIES, on_failure="error", initial_delay=RETRY_DELAY
+        max_retries=graph.MODEL_RETRIES,
+        on_failure="error",
+        initial_delay=graph.RETRY_DELAY,
     )
-
-
-def claim_middleware() -> list[AgentMiddleware[Any, Any]]:
-    """Retry failed model calls, and stop a claim agent that goes round in circles."""
-    return [
-        retries(),
-        ModelCallLimitMiddleware(run_limit=CLAIM_MODEL_CALLS, exit_behavior="error"),
-    ]
 
 
 def steps(message: BaseMessage) -> list[tuple[str, str]]:
@@ -258,37 +84,94 @@ def steps(message: BaseMessage) -> list[tuple[str, str]]:
     return []
 
 
-def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
-    """Work one waiting claim from a clean start, recording each step on the claim,
-    and return the claim agent's final reply."""
-    with backend() as client:
+def node_steps(node: str, update: Any) -> list[tuple[str, str]]:
+    """Turn one node's update into steps: the messages, the pause, the sign-off and
+    the payment."""
+    if node == "__interrupt__":
+        payout = update[0].value["payout"]
+        return [("message", f"Waiting for a handler to sign off ${payout:,.2f}.")]
+    if node == "sign_off":
+        return [("message", f"Signed off by {update['signed_off_by']}.")]
+    if node == "pay":
+        return [("message", f"Paid ${update['payout']:,.2f}.")]
+    return [s for m in (update or {}).get("messages", []) for s in steps(m)]
+
+
+def claim_graph(llm: BaseChatModel | None) -> ClaimGraph:
+    """Build the claim graph on the instructions from the backend."""
+    with tools.backend() as client:
         instructions = client.get("/api/instructions").json()["claim"]
+    return graph.build_graph(llm or model(), graph.checkpointer(), instructions)
+
+
+def thread(thread_id: str) -> RunnableConfig:
+    """Return the config for one claim's thread, traced in its own session."""
+    config = tracing(thread_id)
+    config["configurable"] = {"thread_id": thread_id}
+    return config
+
+
+def drive(claim_graph: ClaimGraph, claim_id: str, thread_id: str, start: Any) -> str:
+    """Run the graph on a thread, saving each step, posting it to the claim, and
+    return the agent's last message."""
+    reply = ""
+    updates: Any = claim_graph.stream(
+        start, thread(thread_id), stream_mode="updates", durability="sync"
+    )
+    for update in updates:
+        for node, values in update.items():
+            for kind, text in node_steps(node, values):
+                with tools.backend() as client:
+                    client.post(
+                        f"/api/claims/{claim_id}/steps",
+                        json={"kind": kind, "text": text},
+                    ).raise_for_status()
+            if node == "agent" and values["messages"][-1].text:
+                reply = str(values["messages"][-1].text)
+    return reply
+
+
+def first_message(claim_id: str) -> dict[str, Any]:
+    """The graph's input for a claim worked from a clean start."""
+    return {
+        "messages": [HumanMessage(f"Work claim {claim_id}.")],
+        "claim_id": claim_id,
+    }
+
+
+def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
+    """Work one waiting claim from a clean start in a new thread, recording each step
+    on the claim, and return the claim agent's final reply."""
+    with tools.backend() as client:
         client.post(
             f"/api/claims/{claim_id}/start", json={"thread_id": thread_id}
         ).raise_for_status()
-    agent = create_agent(
-        llm or model(),
-        tools=TOOLS,
-        system_prompt=instructions,
-        middleware=claim_middleware(),
-    )
-    reply = ""
-    config = tracing(thread_id)
-    config["configurable"] = {"thread_id": thread_id}
-    updates: Any = agent.stream(
-        {"messages": [{"role": "user", "content": f"Work claim {claim_id}."}]},
-        config=config,
-        stream_mode="updates",
-    )
-    for update in updates:
-        for node in update.values():
-            for message in (node or {}).get("messages", []):
-                for kind, text in steps(message):
-                    with backend() as client:
-                        client.post(
-                            f"/api/claims/{claim_id}/steps",
-                            json={"kind": kind, "text": text},
-                        ).raise_for_status()
-                if isinstance(message, AIMessage) and message.text:
-                    reply = str(message.text)
-    return reply
+    return drive(claim_graph(llm), claim_id, thread_id, first_message(claim_id))
+
+
+def carry_on(claim_id: str, llm: BaseChatModel | None = None) -> str:
+    """Carry on with a claim from its thread's last checkpoint: resume it after a
+    sign-off, or after a stop partway. Return the agent's last message."""
+    record = graph.claim(claim_id)
+    thread_id = record["thread_id"]
+    claim_graph_ = claim_graph(llm)
+    state = claim_graph_.get_state(thread(thread_id))
+    if state.interrupts:
+        if record["sign_off"] is None:
+            return ""
+        start: Any = Command(resume=record["sign_off"])
+    elif state.next:
+        start = None
+    elif not state.values:
+        start = first_message(claim_id)
+    else:
+        return ""
+    return drive(claim_graph_, claim_id, thread_id, start)
+
+
+def waiting_for_sign_off(claim_id: str, llm: BaseChatModel | None = None) -> bool:
+    """Say whether a claim's thread is paused, waiting for a handler's sign-off."""
+    thread_id = graph.claim(claim_id)["thread_id"]
+    if thread_id is None:
+        return False
+    return bool(claim_graph(llm).get_state(thread(thread_id)).interrupts)

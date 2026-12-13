@@ -133,6 +133,7 @@ Nothing the product does changes.
 ## Phase 4: The claim agent as a graph
 
 **Builds:**
+- `agent/tools.py`: the claim agent's tools, moved out of `agent/main.py` so the graph and the entry points can both use them without a circular import
 - `agent/graph.py`: the claim's state (its messages, the claim id, the model calls, and where the claim stands), the five nodes, the two conditional edges and `build_graph(model, checkpointer)`
 - The checkpointer: `PostgresSaver` on a pool of at most 2 connections in the `undercover` schema, set up on first use
 - `run(claim_id, thread_id)`: starts the claim and streams the graph with `durability="sync"`, posting each step
@@ -141,13 +142,13 @@ Nothing the product does changes.
 
 **Why now:** the backend's rules are in place, so the graph can lean on them. This phase gets one claim from start to payment, or to the pause, on a stub model. Carrying on after a restart builds on it next.
 
-- [ ] A test on a stub model: a claim under the limit is decided and paid by the `pay` node, with every step on the claim and no `pay_claim` tool
-- [ ] A test: an approval over the limit stops at `sign_off`, the claim is `awaiting_sign_off`, no payment is made, and the thread's state shows `next` as `sign_off` with everything the agent worked out
-- [ ] A test: resuming that thread after a sign-off pays the claim once, with the handler and the time on the payment, and resuming it a second time changes nothing
-- [ ] A test: a handler who signed off before the graph reached `sign_off` is found there, and the claim is paid without a pause
-- [ ] Tests: a decline and a referral end with no payment; a refusal from `record_decision` goes back to the model, which corrects it; a model that errors once is retried; a model that never stops is cut off after 30 calls and the claim is released
-- [ ] `get_graph().draw_mermaid()` shows the five nodes and the edges above
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] A test on a stub model: a claim under the limit is decided and paid by the `pay` node, with every step on the claim and no `pay_claim` tool
+- [x] A test: an approval over the limit stops at `sign_off`, the claim is `awaiting_sign_off`, no payment is made, and the thread's state shows `next` as `sign_off` with everything the agent worked out
+- [x] A test: resuming that thread after a sign-off pays the claim once, with the handler and the time on the payment, and resuming it a second time changes nothing
+- [x] A test: a handler who signed off before the graph reached `sign_off` is found there, and the claim is paid without a pause
+- [x] Tests: a decline and a referral end with no payment; a refusal from `record_decision` goes back to the model, which corrects it; a model that errors once is retried; a model that never stops is cut off after 30 calls and the claim is released
+- [x] `get_graph().draw_mermaid()` shows the five nodes and the edges above
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
 
 ## Phase 5: Carrying on after a restart, the agent's service and the dashboard
 

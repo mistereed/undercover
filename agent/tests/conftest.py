@@ -1,8 +1,10 @@
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 
-from agent import main
+from agent import graph, tools
 from backend.main import app
 from backend.seed import seed
 
@@ -31,9 +33,11 @@ def call(name, args, call_id):
 
 
 @pytest.fixture
-def api(tmp_path, monkeypatch) -> TestClient:
+def api(tmp_path, monkeypatch) -> Iterator[TestClient]:
     monkeypatch.setenv("UNDERCOVER_DB", str(tmp_path / "test.db"))
     seed()
-    monkeypatch.setattr(main, "backend", lambda: TestClient(app))
-    monkeypatch.setattr(main, "RETRY_DELAY", 0)
-    return TestClient(app)
+    monkeypatch.setattr(tools, "backend", lambda: TestClient(app))
+    monkeypatch.setattr(graph, "RETRY_DELAY", 0)
+    graph.checkpointer.cache_clear()
+    yield TestClient(app)
+    graph.checkpointer.cache_clear()

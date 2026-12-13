@@ -1,6 +1,6 @@
 # Status
 
-The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`, and the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is being built to `docs/PLAN_DURABLE.md`: phases 1 to 3 (the payout rules and tracing, our records on Supabase, and the backend's rules for sign-off and repeats) are done.
+The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`, and the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is being built to `docs/PLAN_DURABLE.md`: phases 1 to 4 (the payout rules and tracing, our records on Supabase, the backend's rules for sign-off and repeats, and the claim agent as a LangGraph graph) are done.
 
 ## What's built
 

@@ -2,29 +2,30 @@ from itertools import count
 from typing import Any
 
 import pytest
-from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langfuse.langchain import CallbackHandler
 
-from agent import main
+from agent import graph, main, queue, tools
 from agent.tests.conftest import FlakyModel, StubModel, call
 
 
-def decision(claim_id, payout):
+def decision(claim_id, payout, verdict="approve"):
     return {
         "claim_id": claim_id,
-        "decision": "approve",
+        "decision": verdict,
         "payout": payout,
         "reason": "The loss is covered.",
         "policy_section": "3. Trip Delay",
     }
 
 
+def act(name, args, call_id, content=""):
+    return AIMessage(content=content, tool_calls=[call(name, args, call_id)])
+
+
 def replies(claim_id, payout, final):
     return [
-        AIMessage(
-            content="", tool_calls=[call("get_claim", {"claim_id": claim_id}, "1")]
-        ),
+        act("get_claim", {"claim_id": claim_id}, "1"),
         AIMessage(
             content="",
             tool_calls=[
@@ -40,15 +41,11 @@ def replies(claim_id, payout, final):
                 call("read_section", {"document": "claims_manual", "section": 9}, "8"),
             ],
         ),
-        AIMessage(
+        act(
+            "record_decision",
+            decision(claim_id, payout),
+            "5",
             content="The delay is covered.",
-            tool_calls=[call("record_decision", decision(claim_id, payout), "5")],
-        ),
-        AIMessage(
-            content="",
-            tool_calls=[
-                call("pay_claim", {"claim_id": claim_id, "amount": payout}, "6")
-            ],
         ),
         AIMessage(content=final),
     ]
@@ -58,7 +55,16 @@ def stub(claim_id, payout, final):
     return StubModel(messages=iter(replies(claim_id, payout, final)))
 
 
-def test_run_decides_and_pays_a_claim_under_the_limit(api):
+def texts(api, claim_id):
+    return [s["text"] for s in api.get(f"/api/claims/{claim_id}").json()["steps"]]
+
+
+def thread_state(claim_id, thread_id):
+    claim_graph = main.claim_graph(StubModel(messages=iter([])))
+    return claim_graph.get_state(main.thread(thread_id))
+
+
+def test_a_claim_under_the_limit_is_paid_by_the_pay_step(api):
     reply = main.run(
         "CLM-1001", "t1", stub("CLM-1001", 420, "CLM-1001 approved, $420.00.")
     )
@@ -66,65 +72,148 @@ def test_run_decides_and_pays_a_claim_under_the_limit(api):
     claim = api.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "decided"
     assert claim["payment"]["amount"] == 420.0
-    kinds = [s["kind"] for s in claim["steps"]]
-    assert kinds[:3] == ["tool_call", "tool_result", "tool_call"]
-    assert kinds[-1] == "message"
-    assert claim["steps"][0]["text"] == 'get_claim {"claim_id": "CLM-1001"}'
-    assert any(s["text"] == "The delay is covered." for s in claim["steps"])
-    texts = [s["text"] for s in claim["steps"]]
-    assert 'read_section {"document": "claims_manual", "section": 9}' in texts
-    assert any(t.startswith("read_section: ## 9. Repeat claims") for t in texts)
-    assert any(t.startswith('list_sections: [{"number":1') for t in texts)
+    assert claim["thread_id"] == "t1"
+    steps = [s["text"] for s in claim["steps"]]
+    assert steps[0] == 'get_claim {"claim_id": "CLM-1001"}'
+    assert "The delay is covered." in steps
+    assert 'read_section {"document": "claims_manual", "section": 9}' in steps
+    assert any(t.startswith("read_section: ## 9. Repeat claims") for t in steps)
+    assert any(t.startswith('list_sections: [{"number":1') for t in steps)
+    assert steps[-1] == "Paid $420.00."
+    assert not any("pay_claim" in t for t in steps)
 
 
-def test_run_retries_a_model_call_that_fails(api):
-    flaky = FlakyModel(messages=iter(replies("CLM-1001", 420, "Approved.")))
-    assert main.run("CLM-1001", "t4", flaky) == "Approved."
-    assert api.get("/api/claims/CLM-1001").json()["status"] == "decided"
-
-
-def test_run_raises_when_the_model_keeps_failing(api):
-    flaky = FlakyModel(messages=iter([]), failures=main.MODEL_RETRIES + 1)
-    with pytest.raises(TimeoutError):
-        main.run("CLM-1001", "t5", flaky)
-
-
-def test_a_claim_agent_that_never_stops_is_cut_off(api):
-    endless = (
-        AIMessage(
-            content="",
-            tool_calls=[call("get_claim", {"claim_id": "CLM-1001"}, str(n))],
-        )
-        for n in count()
-    )
-    with pytest.raises(ModelCallLimitExceededError):
-        main.run("CLM-1001", "t6", StubModel(messages=endless))
-    steps = api.get("/api/claims/CLM-1001").json()["steps"]
-    assert len([s for s in steps if s["kind"] == "tool_call"]) == (
-        main.CLAIM_MODEL_CALLS
-    )
-
-
-def test_run_leaves_a_claim_over_the_limit_for_sign_off(api):
+def test_an_approval_over_the_limit_waits_for_a_sign_off(api):
     main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
     claim = api.get("/api/claims/CLM-1002").json()
     assert claim["status"] == "awaiting_sign_off"
     assert claim["payment"] is None
-    assert any("Refused (403)" in s["text"] for s in claim["steps"])
+    assert claim["steps"][-1]["text"] == "Waiting for a handler to sign off $1,250.00."
+    state = thread_state("CLM-1002", "t2")
+    assert state.next == ("sign_off",)
+    assert state.values["payout"] == 1250
+    assert len(state.values["messages"]) == 13
+    assert main.waiting_for_sign_off("CLM-1002", StubModel(messages=iter([])))
+
+
+def test_a_sign_off_resumes_the_thread_and_pays_once(api):
+    main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
+    api.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-01"})
+    main.carry_on("CLM-1002", StubModel(messages=iter([])))
+    claim = api.get("/api/claims/CLM-1002").json()
+    assert claim["status"] == "decided"
+    assert claim["payment"]["amount"] == 1250.0
+    assert claim["payment"]["signed_off_by"] == "Dana Whitfield"
+    assert claim["payment"]["signed_off_at"]
+    assert texts(api, "CLM-1002")[-2:] == [
+        "Signed off by Dana Whitfield.",
+        "Paid $1,250.00.",
+    ]
+    assert main.carry_on("CLM-1002", StubModel(messages=iter([]))) == ""
+    assert texts(api, "CLM-1002")[-1] == "Paid $1,250.00."
+    assert thread_state("CLM-1002", "t2").next == ()
+
+
+def test_a_claim_still_waiting_for_its_sign_off_is_not_resumed(api):
+    main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
+    assert main.carry_on("CLM-1002", StubModel(messages=iter([]))) == ""
+    assert api.get("/api/claims/CLM-1002").json()["status"] == "awaiting_sign_off"
+
+
+def test_a_sign_off_before_the_pause_is_found_and_paid_without_a_pause(api):
+    def script():
+        yield act("record_decision", decision("CLM-1002", 1250), "1")
+        api.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-02"})
+        yield AIMessage(content="Approved, waiting for sign-off.")
+
+    main.run("CLM-1002", "t3", StubModel(messages=script()))
+    claim = api.get("/api/claims/CLM-1002").json()
+    assert claim["status"] == "decided"
+    assert claim["payment"]["signed_off_by"] == "Marcus Oyelaran"
+    assert not any(
+        t.startswith("Waiting for a handler") for t in texts(api, "CLM-1002")
+    )
+
+
+@pytest.mark.parametrize("verdict", ["decline", "refer"])
+def test_a_decline_or_referral_ends_with_no_payment(api, verdict):
+    script = [
+        act("record_decision", decision("CLM-1001", 0, verdict), "1"),
+        AIMessage(content=f"CLM-1001 {verdict}."),
+    ]
+    main.run("CLM-1001", "t4", StubModel(messages=iter(script)))
+    claim = api.get("/api/claims/CLM-1001").json()
+    assert claim["status"] == "decided"
+    assert claim["payment"] is None
+
+
+def test_a_refusal_goes_back_to_the_model_which_corrects_it(api):
+    script = [
+        act("record_decision", decision("CLM-1001", 50, "decline"), "1"),
+        act("record_decision", decision("CLM-1001", 0, "decline"), "2"),
+        AIMessage(content="CLM-1001 declined."),
+    ]
+    main.run("CLM-1001", "t5", StubModel(messages=iter(script)))
+    assert "record_decision: Refused (422): A decline has a payout of $0" in texts(
+        api, "CLM-1001"
+    )
+    assert api.get("/api/claims/CLM-1001").json()["status"] == "decided"
+
+
+def test_a_model_call_that_fails_once_is_retried(api):
+    flaky = FlakyModel(messages=iter(replies("CLM-1001", 420, "Approved.")))
+    assert main.run("CLM-1001", "t6", flaky) == "Approved."
+    assert api.get("/api/claims/CLM-1001").json()["status"] == "decided"
+
+
+def test_run_raises_when_the_model_keeps_failing(api):
+    flaky = FlakyModel(messages=iter([]), failures=graph.MODEL_RETRIES + 1)
+    with pytest.raises(TimeoutError):
+        main.run("CLM-1001", "t7", flaky)
+
+
+def test_a_claim_agent_that_never_stops_is_cut_off_and_released(api):
+    endless = (act("get_claim", {"claim_id": "CLM-1001"}, str(n)) for n in count())
+    line = queue.work_one("CLM-1001", StubModel(messages=endless))
+    assert line.startswith("CLM-1001  put back in the queue to try again")
+    assert "Stopped after 30 model calls" in line
+    calls = [t for t in texts(api, "CLM-1001") if t.startswith("get_claim {")]
+    assert len(calls) == graph.MODEL_CALL_LIMIT
 
 
 def test_run_needs_a_waiting_claim(api):
     api.post("/api/claims/CLM-1001/start", json={"thread_id": "t0"})
     with pytest.raises(Exception, match="409"):
-        main.run("CLM-1001", "t3", stub("CLM-1001", 420, "done"))
+        main.run("CLM-1001", "t8", stub("CLM-1001", 420, "done"))
+
+
+def test_the_graph_has_the_five_steps():
+    claim_graph = graph.build_graph(
+        StubModel(messages=iter([])), graph.InMemorySaver(), "Work the claim."
+    )
+    mermaid = claim_graph.get_graph().draw_mermaid()
+    for edge in [
+        "__start__ --> agent",
+        "agent -.-> tools",
+        "agent -.-> check",
+        "tools --> agent",
+        "check -.-> sign_off",
+        "check -.-> pay",
+        "check -.-> __end__",
+        "sign_off --> pay",
+        "pay --> __end__",
+    ]:
+        assert edge in mermaid, edge
 
 
 def test_tools_report_what_the_backend_refuses(api):
-    assert main.get_claim.invoke({"claim_id": "CLM-9999"}).startswith("Refused (404)")
-    assert main.get_policy.invoke({"policy_id": "POL-9999"}).startswith("Refused (404)")
-    unknown = main.read_section.invoke({"document": "evals", "section": 1})
+    assert tools.get_claim.invoke({"claim_id": "CLM-9999"}).startswith("Refused (404)")
+    assert tools.get_policy.invoke({"policy_id": "POL-9999"}).startswith(
+        "Refused (404)"
+    )
+    unknown = tools.read_section.invoke({"document": "evals", "section": 1})
     assert unknown.startswith("Refused (404): No document evals")
-    refused = main.record_decision.invoke(decision("CLM-1001", 420))
+    refused = tools.record_decision.invoke(decision("CLM-1001", 420))
     assert refused == "Refused (409): Claim CLM-1001 is waiting"
 
 
@@ -147,8 +236,8 @@ def test_model_name(monkeypatch):
     assert main.model().reasoning_effort is None
 
 
-def test_the_claim_agent_has_the_section_tools():
-    names = [t.name for t in main.TOOLS]
+def test_the_claim_agent_has_the_section_and_payout_tools_and_cannot_pay():
+    names = [t.name for t in tools.TOOLS]
     assert names == [
         "get_claim",
         "get_policy",
@@ -157,7 +246,6 @@ def test_the_claim_agent_has_the_section_tools():
         "read_section",
         "calculate_payout",
         "record_decision",
-        "pay_claim",
     ]
 
 
@@ -167,20 +255,11 @@ def test_the_claim_agent_works_out_the_payout_with_the_tool(api):
     ]
     payout_args = {"policy_id": "POL-2001", "benefit": "trip_delay", "lines": lines}
     script = [
-        AIMessage(content="", tool_calls=[call("calculate_payout", payout_args, "1")]),
-        AIMessage(
-            content="",
-            tool_calls=[call("record_decision", decision("CLM-1001", 420), "2")],
-        ),
-        AIMessage(
-            content="",
-            tool_calls=[
-                call("pay_claim", {"claim_id": "CLM-1001", "amount": 420}, "3")
-            ],
-        ),
+        act("calculate_payout", payout_args, "1"),
+        act("record_decision", decision("CLM-1001", 420), "2"),
         AIMessage(content="CLM-1001 approved, $420.00."),
     ]
-    main.run("CLM-1001", "t7", StubModel(messages=iter(script)))
+    main.run("CLM-1001", "t9", StubModel(messages=iter(script)))
     claim = api.get("/api/claims/CLM-1001").json()
     results = [s["text"] for s in claim["steps"] if s["kind"] == "tool_result"]
     assert results[0].startswith('calculate_payout: {"calculation":')
@@ -191,14 +270,15 @@ def test_the_claim_agent_works_out_the_payout_with_the_tool(api):
 
 def test_the_payout_tool_reports_an_unknown_policy(api):
     args = {"policy_id": "POL-9999", "benefit": "baggage", "lines": []}
-    assert main.calculate_payout.invoke(args).startswith("Refused (404)")
+    assert tools.calculate_payout.invoke(args).startswith("Refused (404)")
 
 
 def test_claims_are_traced_in_a_langfuse_session_only_with_keys(monkeypatch):
     assert not main.tracing("CLM-1001-abc")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-test")
-    config: dict[str, Any] = dict(main.tracing("CLM-1001-abc"))
+    config: dict[str, Any] = dict(main.thread("CLM-1001-abc"))
     assert config["metadata"] == {"langfuse_session_id": "CLM-1001-abc"}
+    assert config["configurable"] == {"thread_id": "CLM-1001-abc"}
     [handler] = config["callbacks"]
     assert isinstance(handler, CallbackHandler)

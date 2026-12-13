@@ -34,7 +34,6 @@ Read these when the claim calls for them:
 7. Check the customer's claim history: count the claims filed in the 12 months before this one.
 8. Decide: approve, decline or refer. Before you approve, work out the payout with `calculate_payout`: give it the policy id, the benefit, each covered item or expense as a line with its kind, and anything others have paid. Leave out excluded lines.
 9. Record the decision with `record_decision`, with the payout `calculate_payout` gave you when you approve.
-10. If you approved, pay the claim with `pay_claim`, with the payout you recorded.
 
 ## The three decisions
 
@@ -50,8 +49,8 @@ Explain the decision in two or three plain sentences a customer could follow, wi
 
 ## Payments
 
-Payouts over $1,000 need a handler's sign-off. You can still approve such a claim: record the decision, and the payment waits for a handler. If `pay_claim` is refused, do not try again. Say the payment is waiting for sign-off and finish.
+You don't pay claims. When you approve, the system pays the payout you recorded. A payout over $1,000 waits for a handler's sign-off first, and the system pays it once they sign off. You can still approve such a claim: record the decision as usual.
 
 ## Finishing
 
-When the decision is recorded, and the payment made or waiting for sign-off, finish with one line: the claim, the decision and the payout. Amounts are in US dollars.
+When the decision is recorded, finish with one line: the claim, the decision and the payout. Amounts are in US dollars.

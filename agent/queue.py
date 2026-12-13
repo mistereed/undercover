@@ -14,7 +14,7 @@ from langchain_core.tools import BaseTool, tool
 from langgraph.runtime import Runtime
 from pydantic import BaseModel
 
-from agent import main
+from agent import main, tools
 
 REASON_LENGTH = 300
 NUDGES = 2
@@ -41,7 +41,7 @@ def line(claim: dict[str, Any]) -> str:
 
 def get_claim(claim_id: str) -> dict[str, Any]:
     """Return a claim from the backend."""
-    with main.backend() as client:
+    with tools.backend() as client:
         response = client.get(f"/api/claims/{claim_id}")
     response.raise_for_status()
     return response.json()
@@ -49,7 +49,7 @@ def get_claim(claim_id: str) -> dict[str, Any]:
 
 def waiting_claims() -> list[dict[str, Any]]:
     """Return the waiting claims, in queue order."""
-    with main.backend() as client:
+    with tools.backend() as client:
         claims = client.get("/api/claims").json()
     return [c for c in claims if c["status"] == "waiting"]
 
@@ -63,7 +63,7 @@ RELEASED = {
 
 def release(claim_id: str, reason: str) -> str:
     """Release a claim whose work failed, and say where it went in one line."""
-    with main.backend() as client:
+    with tools.backend() as client:
         response = client.post(
             f"/api/claims/{claim_id}/release", json={"reason": reason}
         )
@@ -130,10 +130,10 @@ def queue_tools(run: QueueRun) -> list[BaseTool]:
     @tool
     def work_claim(claim_id: str) -> str:
         """Hand a waiting claim to a fresh claim agent, and get back one line on it."""
-        with main.backend() as client:
+        with tools.backend() as client:
             response = client.get(f"/api/claims/{claim_id}")
         if response.is_error:
-            return main.refusal(response)
+            return tools.refusal(response)
         status = response.json()["status"]
         if status != "waiting":
             return f"Refused: {claim_id} is {status}, not waiting."
@@ -152,7 +152,7 @@ def queue_tools(run: QueueRun) -> list[BaseTool]:
         """Replace the run's to-do list with the whole list as it now stands. Each
         item has its text and a status: to_do, in_progress, done or left_for_handler."""
         items = [t.model_dump() for t in todos]
-        with main.backend() as client:
+        with tools.backend() as client:
             client.put(
                 f"/api/runs/{run.run_id}/todos", json={"todos": items}
             ).raise_for_status()
@@ -199,7 +199,7 @@ def run_queue(
     claim_model: ClaimModel = lambda _: None,
 ) -> str:
     """Run the queue, capped at a number of claims, and return the summary."""
-    with main.backend() as client:
+    with tools.backend() as client:
         instructions = client.get("/api/instructions").json()["queue"]
         response = client.post("/api/runs", json={"cap": cap})
     response.raise_for_status()
@@ -219,7 +219,7 @@ def run_queue(
         summary = str(result["messages"][-1].text) or "The run finished."
     except Exception as error:  # noqa: BLE001 - the run still gets a summary
         summary = f"The run stopped early: {type(error).__name__}: {error}"
-    with main.backend() as client:
+    with tools.backend() as client:
         client.post(
             f"/api/runs/{run.run_id}/finish", json={"summary": summary}
         ).raise_for_status()

@@ -2,13 +2,13 @@
 
 import argparse
 
-from agent import main
+from agent import main, tools
 from agent.queue import run_queue, waiting_claims, work_one
 
 
 def work(claim_id: str) -> str:
     """Work one claim if it's waiting, and sum up the result."""
-    with main.backend() as client:
+    with tools.backend() as client:
         response = client.get(f"/api/claims/{claim_id}")
     if response.is_error:
         return f"{claim_id}  {response.json()['detail']}"
