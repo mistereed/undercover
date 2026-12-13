@@ -122,13 +122,13 @@ Nothing the product does changes.
 
 **Why now:** these are the rules that keep money safe while the agent pauses and restarts. As with the sign-off rule in the pilot, they belong in the backend and are clearest tested straight through the API, before any graph relies on them.
 
-- [ ] `POST /api/claims/{id}/start` with a thread id saves it, and `GET` returns it
-- [ ] Tests of sign-off: a claim `awaiting_sign_off` signed off by a handler who can approve over the limit becomes `in_progress` with the handler and time recorded and no payment; an unknown handler, a handler who can't, and a claim in any other state are refused as today
-- [ ] Tests of payment: over the limit with no sign-off is refused (403); after a sign-off the approved payout is paid and the payment shows who signed off and when; an amount different from the approval is refused
-- [ ] Tests of repeats: the same decision twice returns the claim with one decision, even once it's decided; a different decision is refused (409); the same payment twice returns the claim with one payment; a different amount is refused
-- [ ] A test shows a sign-off posts the claim id to the agent's service once it's saved, and that a sign-off still stands when the service can't be reached
-- [ ] The route rules test still passes
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] `POST /api/claims/{id}/start` with a thread id saves it, and `GET` returns it
+- [x] Tests of sign-off: a claim `awaiting_sign_off` signed off by a handler who can approve over the limit becomes `in_progress` with the handler and time recorded and no payment; an unknown handler, a handler who can't, and a claim in any other state are refused as today
+- [x] Tests of payment: over the limit with no sign-off is refused (403); after a sign-off the approved payout is paid and the payment shows who signed off and when; an amount different from the approval is refused
+- [x] Tests of repeats: the same decision twice returns the claim with one decision, even once it's decided; a different decision is refused (409); the same payment twice returns the claim with one payment; a different amount is refused
+- [x] A test shows a sign-off posts the claim id to the agent's service once it's saved, and that a sign-off still stands when the service can't be reached. The session dependency has `scope="function"`, so the transaction commits before the response and the background task; the test reads the claim from inside the stand-in for the service and finds it already `in_progress`
+- [x] The route rules test still passes
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
 
 ## Phase 4: The claim agent as a graph
 

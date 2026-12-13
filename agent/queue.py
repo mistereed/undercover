@@ -57,7 +57,7 @@ def waiting_claims() -> list[dict[str, Any]]:
 RELEASED = {
     "waiting": "put back in the queue to try again",
     "needs_handler": "left for a handler",
-    "awaiting_sign_off": "left for a handler to check and pay",
+    "awaiting_sign_off": "left for a handler to check and sign off",
 }
 
 

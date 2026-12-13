@@ -17,7 +17,9 @@ test("a handler signs off a payout over the limit", async ({
   page,
   request,
 }) => {
-  await request.post("/api/claims/CLM-1010/start");
+  await request.post("/api/claims/CLM-1010/start", {
+    data: { thread_id: "e2e" },
+  });
   await request.post("/api/claims/CLM-1010/decision", {
     data: {
       decision: "approve",

@@ -30,13 +30,15 @@ def test_a_second_failure_leaves_the_claim_for_a_handler(client):
     assert start(client).status_code == 409
 
 
-def test_an_unpaid_approval_goes_to_a_handler_to_check_and_pay(client):
+def test_an_unpaid_approval_goes_to_a_handler_to_check_and_sign_off(client):
     start(client)
     decide(client)
     claim = release(client).json()
     assert claim["status"] == "awaiting_sign_off"
     assert claim["decision"]["payout"] == 420.0
-    assert claim["steps"][-1]["text"].startswith("Left for a handler to check and pay")
+    assert claim["steps"][-1]["text"].startswith(
+        "Left for a handler to check and sign off"
+    )
 
 
 def test_only_a_claim_in_progress_can_be_released(client):
@@ -55,8 +57,10 @@ def test_a_released_claim_is_never_decided_or_paid_twice(client):
     start(client)
     decide(client)
     pay(client, 420)
-    assert decide(client).status_code == 409
-    assert pay(client, 420).status_code == 409
+    assert decide(client, payout=400).status_code == 409
+    assert pay(client, 400).status_code == 409
+    assert decide(client).status_code == 200
+    assert pay(client, 420).status_code == 200
     assert release(client).status_code == 409
     claim = client.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "decided"

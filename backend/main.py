@@ -1,12 +1,14 @@
 """The UnderCover backend."""
 
 import json
+import os
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException
+import httpx
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, RowMapping, func, insert, select, update
 
@@ -17,6 +19,8 @@ from backend.seed import seed_if_missing
 
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 TRIES = 2
+AGENT_URL = "http://127.0.0.1:8002"
+AGENT_TIMEOUT = 5
 
 
 @asynccontextmanager
@@ -26,7 +30,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
-Conn = Annotated[Connection, Depends(db.session)]
+Conn = Annotated[Connection, Depends(db.session, scope="function")]
 
 
 class ClaimSummary(BaseModel):
@@ -61,9 +65,16 @@ class Payment(BaseModel):
     paid_at: str
 
 
+class SignOffRecord(BaseModel):
+    signed_off_by: str
+    signed_off_at: str
+
+
 class ClaimDetail(BaseModel):
     claim_id: str
     status: str
+    thread_id: str | None
+    sign_off: SignOffRecord | None
     claim: dict[str, Any]
     policy: dict[str, Any]
     customer: dict[str, Any]
@@ -125,6 +136,10 @@ class Run(BaseModel):
 
 class Release(BaseModel):
     reason: str = Field(min_length=1)
+
+
+class NewStart(BaseModel):
+    thread_id: str = Field(min_length=1)
 
 
 class NewStep(BaseModel):
@@ -210,6 +225,18 @@ def find_payment(conn: Connection, claim_id: str) -> Payment | None:
     return Payment(**row) if row else None
 
 
+def find_sign_off(conn: Connection, row: RowMapping) -> SignOffRecord | None:
+    """Return who signed off a claim's payout and when, if anyone has."""
+    if row["signed_off_by"] is None:
+        return None
+    name = conn.execute(
+        select(db.handlers.c.name).where(
+            db.handlers.c.handler_id == row["signed_off_by"]
+        )
+    ).scalar_one()
+    return SignOffRecord(signed_off_by=name, signed_off_at=row["signed_off_at"])
+
+
 def claim_detail(conn: Connection, claim_id: str) -> ClaimDetail:
     """Assemble a claim with its policy, customer, decision, steps and payment."""
     row = find_claim(conn, claim_id)
@@ -230,6 +257,8 @@ def claim_detail(conn: Connection, claim_id: str) -> ClaimDetail:
     return ClaimDetail(
         claim_id=claim_id,
         status=row["status"],
+        thread_id=row["thread_id"],
+        sign_off=find_sign_off(conn, row),
         claim=json.loads(row["record"]),
         policy=find_record(conn, "policy", row["policy_id"]),
         customer=find_record(conn, "customer", row["customer_id"]),
@@ -392,33 +421,33 @@ def require_status(row: RowMapping, *allowed: str) -> None:
         raise HTTPException(409, f"Claim {row['claim_id']} is {row['status']}")
 
 
-def pay(conn: Connection, claim_id: str, amount: float, handler: str | None) -> None:
-    """Record the payment and mark the claim decided."""
+def pay(conn: Connection, row: RowMapping, amount: float) -> None:
+    """Record the payment, with any sign-off, and mark the claim decided."""
     when = db.now()
     conn.execute(
         insert(db.payments).values(
-            claim_id=claim_id,
+            claim_id=row["claim_id"],
             amount=amount,
-            signed_off_by=handler,
-            signed_off_at=when if handler else None,
+            signed_off_by=row["signed_off_by"],
+            signed_off_at=row["signed_off_at"],
             paid_at=when,
         )
     )
-    set_claim(conn, claim_id, status="decided", decided_at=when)
+    set_claim(conn, row["claim_id"], status="decided", decided_at=when)
 
 
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
-def start_claim(claim_id: str, conn: Conn) -> ClaimDetail:
-    """Start work on a waiting claim, which puts it in progress."""
+def start_claim(claim_id: str, start: NewStart, conn: Conn) -> ClaimDetail:
+    """Start work on a waiting claim in an agent's thread, which puts it in progress."""
     require_status(find_claim(conn, claim_id), "waiting")
-    set_claim(conn, claim_id, status="in_progress")
+    set_claim(conn, claim_id, status="in_progress", thread_id=start.thread_id)
     return claim_detail(conn, claim_id)
 
 
 def release_to(row: RowMapping) -> tuple[str, str]:
     """Say where a claim in progress goes when work on it fails, and why."""
     if row["decision"] == "approve":
-        return "awaiting_sign_off", "Left for a handler to check and pay"
+        return "awaiting_sign_off", "Left for a handler to check and sign off"
     if row["attempts"] + 1 >= TRIES:
         return "needs_handler", f"Left for a handler after {TRIES} tries"
     return "waiting", "Put back in the queue to try again"
@@ -450,10 +479,18 @@ def add_step(claim_id: str, step: NewStep, conn: Conn) -> Step:
 def record_decision(claim_id: str, new: NewDecision, conn: Conn) -> ClaimDetail:
     """Record the decision on a claim in progress: approve, decline or refer."""
     row = find_claim(conn, claim_id)
-    require_status(row, "in_progress")
-    if row["decision"] is not None:
-        raise HTTPException(409, f"Claim {claim_id} already has a decision")
     payout = round(new.payout, 2)
+    if row["decision"] is not None:
+        recorded = (
+            row["decision"],
+            row["payout"],
+            row["reason"],
+            row["policy_section"],
+        )
+        if recorded == (new.decision, payout, new.reason, new.policy_section):
+            return claim_detail(conn, claim_id)
+        raise HTTPException(409, f"Claim {claim_id} already has a decision")
+    require_status(row, "in_progress")
     if new.decision != "approve" and payout != 0:
         raise HTTPException(422, f"A {new.decision} has a payout of $0")
     status, decided_at = "in_progress", None
@@ -479,7 +516,17 @@ def pay_claim(claim_id: str, payment: NewPayment, conn: Conn) -> ClaimDetail:
     """Pay an approved claim its payout; over the limit, only a sign-off pays."""
     row = find_claim(conn, claim_id)
     amount = round(payment.amount, 2)
-    if amount > PAYOUT_LIMIT or row["status"] == "awaiting_sign_off":
+    paid = conn.execute(
+        select(db.payments.c.amount).where(db.payments.c.claim_id == claim_id)
+    ).scalar()
+    if paid is not None:
+        if paid == amount:
+            return claim_detail(conn, claim_id)
+        raise HTTPException(409, f"Claim {claim_id} is already paid ${paid:,.2f}")
+    signed_off = row["signed_off_by"] is not None
+    if (amount > PAYOUT_LIMIT and not signed_off) or row[
+        "status"
+    ] == "awaiting_sign_off":
         raise HTTPException(
             403,
             f"A payout over ${PAYOUT_LIMIT:,.2f} needs a handler's sign-off."
@@ -492,13 +539,23 @@ def pay_claim(claim_id: str, payment: NewPayment, conn: Conn) -> ClaimDetail:
         raise HTTPException(
             409, f"The approved payout is ${row['payout']:,.2f}, not ${amount:,.2f}"
         )
-    pay(conn, claim_id, amount, None)
+    pay(conn, row, amount)
     return claim_detail(conn, claim_id)
 
 
+def tell_agent(claim_id: str) -> None:
+    """Tell the agent's service a claim is signed off. If it can't be reached, the
+    sign-off stands and the agent picks the claim up the next time it runs."""
+    url = os.getenv("UNDERCOVER_AGENT", AGENT_URL)
+    with suppress(httpx.HTTPError):
+        httpx.post(f"{url}/claims/{claim_id}/resume", timeout=AGENT_TIMEOUT)
+
+
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
-def sign_off_claim(claim_id: str, sign_off: SignOff, conn: Conn) -> ClaimDetail:
-    """Sign off a payout over the limit as a handler, which pays it."""
+def sign_off_claim(
+    claim_id: str, sign_off: SignOff, conn: Conn, background: BackgroundTasks
+) -> ClaimDetail:
+    """Sign off a payout as a handler, so the agent can pay it."""
     row = find_claim(conn, claim_id)
     require_status(row, "awaiting_sign_off")
     handler = (
@@ -512,5 +569,12 @@ def sign_off_claim(claim_id: str, sign_off: SignOff, conn: Conn) -> ClaimDetail:
         raise HTTPException(404, f"No handler {sign_off.handler_id}")
     if not handler["can_approve_over_limit"]:
         raise HTTPException(403, f"{handler['name']} can't sign off over the limit")
-    pay(conn, claim_id, row["payout"], sign_off.handler_id)
+    set_claim(
+        conn,
+        claim_id,
+        status="in_progress",
+        signed_off_by=sign_off.handler_id,
+        signed_off_at=db.now(),
+    )
+    background.add_task(tell_agent, claim_id)
     return claim_detail(conn, claim_id)

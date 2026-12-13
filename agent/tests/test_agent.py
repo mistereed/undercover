@@ -114,7 +114,7 @@ def test_run_leaves_a_claim_over_the_limit_for_sign_off(api):
 
 
 def test_run_needs_a_waiting_claim(api):
-    api.post("/api/claims/CLM-1001/start")
+    api.post("/api/claims/CLM-1001/start", json={"thread_id": "t0"})
     with pytest.raises(Exception, match="409"):
         main.run("CLM-1001", "t3", stub("CLM-1001", 420, "done"))
 

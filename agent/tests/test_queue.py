@@ -218,7 +218,7 @@ def test_a_run_whose_model_fails_still_finishes(api):
 def test_work_claim_refuses_a_claim_that_is_not_waiting(api):
     run = queue.QueueRun(run_id=1, cap=1)
     tools = {t.name: t for t in queue.queue_tools(run)}
-    api.post("/api/claims/CLM-1001/start")
+    api.post("/api/claims/CLM-1001/start", json={"thread_id": "t0"})
     assert tools["work_claim"].invoke({"claim_id": "CLM-1001"}) == (
         "Refused: CLM-1001 is in_progress, not waiting."
     )

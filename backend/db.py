@@ -75,6 +75,9 @@ claims = Table(
     Column("policy_section", Text),
     Column("decided_at", Text),
     Column("attempts", Integer, nullable=False, default=0),
+    Column("thread_id", Text),
+    Column("signed_off_by", Text, ForeignKey("handlers.handler_id")),
+    Column("signed_off_at", Text),
 )
 
 steps = Table(

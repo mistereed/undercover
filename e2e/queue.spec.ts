@@ -19,7 +19,9 @@ test("the queue updates without a reload", async ({ page, request }) => {
   await page.goto("/");
   const row = page.locator("tr", { hasText: "CLM-1025" });
   await expect(row).toContainText("Waiting");
-  await request.post("/api/claims/CLM-1025/start");
+  await request.post("/api/claims/CLM-1025/start", {
+    data: { thread_id: "e2e" },
+  });
   await expect(row).toContainText("In progress");
 });
 
@@ -57,7 +59,9 @@ test("a claim that fails twice is left for a handler", async ({
   request,
 }) => {
   for (const reason of ["The model timed out.", "The provider failed."]) {
-    await request.post("/api/claims/CLM-1024/start");
+    await request.post("/api/claims/CLM-1024/start", {
+      data: { thread_id: "e2e" },
+    });
     await request.post("/api/claims/CLM-1024/release", { data: { reason } });
   }
   await page.goto("/");
