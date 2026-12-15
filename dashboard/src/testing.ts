@@ -112,3 +112,53 @@ export const OVER_LIMIT_DECISION = {
   policy_section: "7. Emergency Medical",
   decided_at: null,
 };
+
+export function dispatchDetail(overrides: Record<string, unknown> = {}) {
+  return {
+    run: {
+      run_id: 7,
+      kind: "dispatch",
+      n: 3,
+      model: "openai/gpt-6-luna",
+      reasoning_effort: "low",
+      status: "running",
+      started_at: "2026-12-15T15:00:00+00:00",
+      finished_at: null,
+      claim_ids: ["CLM-1001", "CLM-1002", "CLM-1004"],
+    },
+    claims: [
+      {
+        claim_id: "CLM-1001",
+        customer_name: "Maya Patel",
+        status: "decided",
+        decision: "approve",
+        payout: 420,
+      },
+      {
+        claim_id: "CLM-1002",
+        customer_name: "Tom Becker",
+        status: "awaiting_sign_off",
+        decision: "approve",
+        payout: 1250,
+      },
+      {
+        claim_id: "CLM-1004",
+        customer_name: "Lena Fischer",
+        status: "in_progress",
+        decision: null,
+        payout: null,
+      },
+    ],
+    summary: {
+      approved: 2,
+      declined: 0,
+      referred: 0,
+      awaiting_sign_off: [{ claim_id: "CLM-1002", payout: 1250 }],
+      left_for_handler: [],
+      unfinished: ["CLM-1004"],
+    },
+    model_cost: 0.0423,
+    seconds: 83,
+    ...overrides,
+  };
+}

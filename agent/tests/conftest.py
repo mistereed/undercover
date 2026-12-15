@@ -3,8 +3,10 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from sqlalchemy import update
 
-from agent import graph, tools
+from agent import dispatcher, graph, tools
+from backend import db
 from backend.main import app
 from backend.seed import seed
 
@@ -28,6 +30,16 @@ class FlakyModel(StubModel):
         return super()._generate(*args, **kwargs)
 
 
+def only_waiting(*claim_ids):
+    """Leave only these claims waiting; the rest of the queue counts as decided."""
+    with db.engine().begin() as conn:
+        conn.execute(
+            update(db.claims)
+            .where(db.claims.c.claim_id.not_in(claim_ids))
+            .values(status="decided")
+        )
+
+
 def call(name, args, call_id):
     return {"name": name, "args": args, "id": call_id}
 
@@ -38,6 +50,7 @@ def api(tmp_path, monkeypatch) -> Iterator[TestClient]:
     seed()
     monkeypatch.setattr(tools, "backend", lambda: TestClient(app))
     monkeypatch.setattr(graph, "RETRY_DELAY", 0)
-    graph.checkpointer.cache_clear()
+    monkeypatch.setattr(dispatcher, "RETRY_DELAY", 0)
+    graph.memory.cache_clear()
     yield TestClient(app)
-    graph.checkpointer.cache_clear()
+    graph.memory.cache_clear()

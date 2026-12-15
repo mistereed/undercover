@@ -4,20 +4,22 @@ picks that claim back up from where its thread paused and pays it.
 `npm run dev` starts it on port 8002 with the environment from `.env`.
 """
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI
 from langchain_core.language_models import BaseChatModel
 
-from agent import graph, main, queue
+from agent import graph, harness, main
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Open the checkpointer's pool at the start, so the first sign-off doesn't
+    """Open the pool of connections at the start, so the first sign-off doesn't
     wait for it."""
-    graph.checkpointer()
+    if os.getenv("DATABASE_URL"):
+        graph.connections()
     yield
 
 
@@ -29,7 +31,8 @@ def resume(claim_id: str) -> None:
     """Carry on with a claim whose thread is paused for a sign-off. If it isn't
     paused yet, the running graph finds the sign-off itself."""
     print(
-        queue.carry_on_one(claim_id, claim_model, only_after_sign_off=True), flush=True
+        harness.carry_on_one(claim_id, claim_model, only_after_sign_off=True),
+        flush=True,
     )
     main.flush_traces()
 

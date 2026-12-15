@@ -10,6 +10,7 @@ import os
 from functools import cache
 from typing import Annotated, Any, TypedDict
 
+from langchain_core.exceptions import ModelRateLimitError, ModelTimeoutError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AnyMessage, BaseMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
@@ -29,12 +30,16 @@ from agent import tools
 MODEL_CALL_LIMIT = 30
 MODEL_RETRIES = 2
 RETRY_DELAY = 1.0
-POOL_SIZE = 2
+POOL_SIZE = 4
+POOL_WAIT_SECONDS = 300
 SCHEMA = "undercover"
 
 
 class ModelCallLimitError(RuntimeError):
     """The claim agent went round in circles."""
+
+
+WAIT_AND_CARRY_ON = (ModelRateLimitError, ModelTimeoutError)
 
 
 class ClaimState(TypedDict):
@@ -79,8 +84,9 @@ def record_model_call(claim_id: str, run_id: int | None, reply: BaseMessage) -> 
 
 
 def retry_on(error: Exception) -> bool:
-    """Retry a failed model call, but not one stopped by the call limit."""
-    return not isinstance(error, ModelCallLimitError)
+    """Retry a failed model call, but not one stopped by the call limit, nor a rate
+    limit or a timeout, which the dispatcher waits out and carries on from."""
+    return not isinstance(error, (ModelCallLimitError, *WAIT_AND_CARRY_ON))
 
 
 def check(state: ClaimState) -> dict[str, Any]:
@@ -169,16 +175,15 @@ def build_graph(
 
 
 @cache
-def checkpointer() -> BaseCheckpointSaver[Any]:
-    """Save progress in Supabase, in the undercover schema, with at most two
-    connections; in memory when there's no DATABASE_URL."""
-    database_url = os.getenv("DATABASE_URL")
-    if not database_url:
-        return InMemorySaver()
+def connections() -> ConnectionPool[Any]:
+    """Open this process's pool of connections to Supabase, in the undercover schema,
+    with at most POOL_SIZE; a claim agent waits for a free one rather than fail. The
+    checkpointer's tables are set up once."""
     pool = ConnectionPool(
-        database_url,
+        os.environ["DATABASE_URL"],
         min_size=1,
         max_size=POOL_SIZE,
+        timeout=POOL_WAIT_SECONDS,
         kwargs={
             "autocommit": True,
             "prepare_threshold": 0,
@@ -188,6 +193,21 @@ def checkpointer() -> BaseCheckpointSaver[Any]:
     )
     with pool.connection() as conn:
         conn.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
-    saver = PostgresSaver(pool)  # type: ignore[arg-type]
-    saver.setup()
-    return saver
+    PostgresSaver(pool).setup()  # type: ignore[arg-type]
+    return pool
+
+
+@cache
+def memory() -> InMemorySaver:
+    """The saver for when there's no DATABASE_URL, as in the tests: one for the
+    process, so a claim carries on from what it saved."""
+    return InMemorySaver()
+
+
+def checkpointer() -> BaseCheckpointSaver[Any]:
+    """A saver of its own for each claim run, on the process's one pool. A saver
+    holds a lock around every read and write, so one shared by 25 claim agents would
+    make them take turns."""
+    if not os.getenv("DATABASE_URL"):
+        return memory()
+    return PostgresSaver(connections())  # type: ignore[arg-type]

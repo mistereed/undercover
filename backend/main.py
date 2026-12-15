@@ -4,6 +4,7 @@ import json
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -19,6 +20,7 @@ from backend.seed import seed_if_missing
 
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 TRIES = 2
+MOST_AT_ONCE = 25
 AGENT_URL = "http://127.0.0.1:8002"
 AGENT_TIMEOUT = 5
 
@@ -96,7 +98,6 @@ class Document(BaseModel):
 
 
 class Instructions(BaseModel):
-    queue: str
     claim: str
 
 
@@ -109,30 +110,53 @@ class SectionText(Section):
     text: str
 
 
-class TodoItem(BaseModel):
-    text: str = Field(min_length=1)
-    status: Literal["to_do", "in_progress", "done", "left_for_handler"]
-
-
-class Todos(BaseModel):
-    todos: list[TodoItem]
-
-
-class NewRun(BaseModel):
-    cap: int = Field(ge=1)
-
-
-class Summary(BaseModel):
-    summary: str = Field(min_length=1)
+class NewDispatch(BaseModel):
+    n: int = Field(ge=1, le=MOST_AT_ONCE)
+    model: str = Field(min_length=1)
+    reasoning_effort: str = Field(min_length=1)
+    claim_ids: list[str]
 
 
 class Run(BaseModel):
     run_id: int
-    cap: int
-    todos: list[TodoItem]
-    summary: str | None
+    kind: str
+    n: int
+    model: str
+    reasoning_effort: str
+    status: str
     started_at: str
     finished_at: str | None
+    claim_ids: list[str]
+
+
+class RunClaim(BaseModel):
+    claim_id: str
+    customer_name: str
+    status: str
+    decision: str | None
+    payout: float | None
+
+
+class HeldPayout(BaseModel):
+    claim_id: str
+    payout: float
+
+
+class RunSummary(BaseModel):
+    approved: int
+    declined: int
+    referred: int
+    awaiting_sign_off: list[HeldPayout]
+    left_for_handler: list[str]
+    unfinished: list[str]
+
+
+class DispatchDetail(BaseModel):
+    run: Run
+    claims: list[RunClaim]
+    summary: RunSummary
+    model_cost: float
+    seconds: float
 
 
 class Release(BaseModel):
@@ -360,11 +384,8 @@ def list_handlers(conn: Reader) -> list[Handler]:
 
 @app.get("/api/instructions", operation_id="get_instructions")
 def get_instructions() -> Instructions:
-    """Get the agent's instructions for running the queue and for working a claim."""
-    return Instructions(
-        queue=(INSTRUCTIONS / "queue.md").read_text(encoding="utf-8"),
-        claim=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"),
-    )
+    """Get the claim agent's instructions for working a claim."""
+    return Instructions(claim=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"))
 
 
 def document_sections(name: str) -> list[tuple[int, str, str]]:
@@ -390,7 +411,7 @@ def read_section(name: str, number: int) -> SectionText:
 
 
 def find_run(conn: Connection, run_id: int) -> Run:
-    """Return a run with its to-do list, or raise 404."""
+    """Return a run with the ids of its claims, or raise 404."""
     row = (
         conn.execute(select(db.runs).where(db.runs.c.run_id == run_id))
         .mappings()
@@ -398,47 +419,127 @@ def find_run(conn: Connection, run_id: int) -> Run:
     )
     if row is None:
         raise HTTPException(404, f"No run {run_id}")
-    return Run(**{**row, "todos": json.loads(row["todos"])})
+    claim_ids = conn.execute(
+        select(db.run_claims.c.claim_id)
+        .where(db.run_claims.c.run_id == run_id)
+        .order_by(db.run_claims.c.position)
+    ).scalars()
+    return Run(**row, claim_ids=list(claim_ids))
 
 
-@app.post("/api/runs", operation_id="start_run")
-def start_run(new: NewRun, conn: Conn) -> Run:
-    """Start a run of the queue, capped at a number of claims."""
+def open_run(conn: Connection, kind: str, new: NewDispatch) -> int:
+    """Record a new run as running, with the claims it works, and return its id."""
     run_id = conn.execute(
         insert(db.runs)
-        .values(cap=new.cap, todos="[]", started_at=db.now())
+        .values(
+            kind=kind,
+            n=new.n,
+            model=new.model,
+            reasoning_effort=new.reasoning_effort,
+            status="running",
+            started_at=db.now(),
+        )
         .returning(db.runs.c.run_id)
     ).scalar_one()
-    return find_run(conn, run_id)
+    if new.claim_ids:
+        conn.execute(
+            insert(db.run_claims),
+            [
+                {"run_id": run_id, "claim_id": claim_id, "position": position}
+                for position, claim_id in enumerate(new.claim_ids)
+            ],
+        )
+    return run_id
 
 
-@app.get("/api/runs/latest", operation_id="get_latest_run")
-def get_latest_run(conn: Reader) -> Run | None:
-    """Get the newest run with its to-do list, or nothing before the first run."""
-    run_id = conn.execute(select(func.max(db.runs.c.run_id))).scalar()
-    return None if run_id is None else find_run(conn, run_id)
-
-
-def set_run(conn: Connection, run_id: int, **values: Any) -> None:
-    """Change some of a run's columns."""
-    conn.execute(update(db.runs).where(db.runs.c.run_id == run_id).values(**values))
-
-
-@app.put("/api/runs/{run_id}/todos", operation_id="update_todos")
-def update_todos(run_id: int, todos: Todos, conn: Conn) -> Run:
-    """Replace a run's to-do list with the whole list as it now stands."""
-    find_run(conn, run_id)
-    set_run(conn, run_id, todos=json.dumps([t.model_dump() for t in todos.todos]))
-    return find_run(conn, run_id)
+@app.post("/api/runs/dispatches", operation_id="open_dispatch")
+def open_dispatch(new: NewDispatch, conn: Conn) -> Run:
+    """Record a dispatch as it starts, with its N, model and the claims it works."""
+    for claim_id in new.claim_ids:
+        find_claim(conn, claim_id)
+    return find_run(conn, open_run(conn, "dispatch", new))
 
 
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
-def finish_run(run_id: int, summary: Summary, conn: Conn) -> Run:
-    """Finish a run with its summary for the handlers."""
-    if find_run(conn, run_id).finished_at is not None:
-        raise HTTPException(409, f"Run {run_id} has already finished")
-    set_run(conn, run_id, summary=summary.summary, finished_at=db.now())
+def finish_run(run_id: int, conn: Conn) -> Run:
+    """Mark a dispatch or evaluation finished once its claims are worked."""
+    if find_run(conn, run_id).status != "running":
+        raise HTTPException(409, f"Run {run_id} isn't running")
+    conn.execute(
+        update(db.runs)
+        .where(db.runs.c.run_id == run_id)
+        .values(status="finished", finished_at=db.now())
+    )
     return find_run(conn, run_id)
+
+
+def run_claims(conn: Connection, run_id: int) -> list[RunClaim]:
+    """Return a run's claims, in the order it listed them, with where each stands."""
+    query = (
+        select(
+            db.claims.c.claim_id,
+            db.customers.c.name.label("customer_name"),
+            db.claims.c.status,
+            db.claims.c.decision,
+            db.claims.c.payout,
+        )
+        .select_from(db.run_claims.join(db.claims).join(db.customers))
+        .where(db.run_claims.c.run_id == run_id)
+        .order_by(db.run_claims.c.position)
+    )
+    return [RunClaim(**r) for r in conn.execute(query).mappings()]
+
+
+def summarize(claims: list[RunClaim]) -> RunSummary:
+    """Sum up a run from our records: its decisions, the payouts waiting for a
+    sign-off, and the claims left for a handler or not yet finished."""
+    return RunSummary(
+        approved=sum(c.decision == "approve" for c in claims),
+        declined=sum(c.decision == "decline" for c in claims),
+        referred=sum(c.decision == "refer" for c in claims),
+        awaiting_sign_off=[
+            HeldPayout(claim_id=c.claim_id, payout=c.payout or 0.0)
+            for c in claims
+            if c.status == "awaiting_sign_off"
+        ],
+        left_for_handler=[c.claim_id for c in claims if c.status == "needs_handler"],
+        unfinished=[
+            c.claim_id for c in claims if c.status in ("waiting", "in_progress")
+        ],
+    )
+
+
+def model_cost(conn: Connection, run_id: int) -> float:
+    """Return what a run's model calls cost, failed attempts included."""
+    total = conn.execute(
+        select(func.sum(db.model_calls.c.cost)).where(db.model_calls.c.run_id == run_id)
+    ).scalar()
+    return total or 0.0
+
+
+def run_seconds(run: Run) -> float:
+    """Return how long a run took, or has taken so far."""
+    finished = datetime.fromisoformat(run.finished_at or db.now())
+    return (finished - datetime.fromisoformat(run.started_at)).total_seconds()
+
+
+@app.get("/api/dispatches/latest", operation_id="get_latest_dispatch")
+def get_latest_dispatch(conn: Reader) -> DispatchDetail | None:
+    """Get the newest dispatch with its claims, summary, model cost and time."""
+    run_id = conn.execute(
+        select(func.max(db.runs.c.run_id)).where(db.runs.c.kind == "dispatch")
+    ).scalar()
+    if run_id is None:
+        return None
+    run = find_run(conn, run_id)
+    claims = run_claims(conn, run_id)
+    return DispatchDetail(
+        run=run,
+        claims=claims,
+        summary=summarize(claims),
+        model_cost=model_cost(conn, run_id),
+        seconds=run_seconds(run),
+    )
 
 
 def require_status(row: RowMapping, *allowed: str) -> None:

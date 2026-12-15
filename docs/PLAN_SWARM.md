@@ -139,16 +139,25 @@ The brief was written against the course's reference build. AGENTS.md says to fo
 
 **Why now:** this is the heart of the brief. It's built and tested on a stub model before anything starts it from the dashboard.
 
-- [ ] A test: a dispatch at N=3 of 10 stub claims never has more than 3 at work at once, worked out from the claims' recorded start and end times, and works them oldest submitted first
-- [ ] A test: a dispatch lists the claims `in_progress` before the `waiting` ones, carries the in-progress ones on in their own threads with their attempts unchanged, and leaves out a claim the service is resuming
-- [ ] A test: a claim whose stub model raises `ModelRateLimitError` once carries on from its last saved step in the same thread, with its attempts unchanged and one decision
-- [ ] A test: a claim that keeps hitting rate limits stays `in_progress` when the worker's retries run out, and the dispatch finishes the other claims
-- [ ] A test: a claim that fails with another error goes back to the queue and is tried once more in the same dispatch; one that fails twice is left for a handler; neither stops the dispatch
-- [ ] A test: the dispatch's summary counts the approvals, declines and referrals, lists each payout waiting for sign-off and each claim left for a handler or still in progress, with its model cost and time, all from the records
-- [ ] A test: a dispatch's model calls and stretches of work are recorded with its run, failed attempts included
-- [ ] A test: `uv run -m agent CLM-1001` works that one claim with no run; `uv run -m agent` with no claim id prints how to use it
-- [ ] `agent/queue.py`, `backend/instructions/queue.md`, `update_todos` and the `todos` column are gone, and `grep -rn "write_todos\|MissedClaims" agent backend` finds nothing
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] A test: a dispatch at N=3 of 10 stub claims never has more than 3 at work at once, worked out from the claims' recorded start and end times, and works them oldest submitted first
+- [x] A test: a dispatch lists the claims `in_progress` before the `waiting` ones, carries the in-progress ones on in their own threads with their attempts unchanged, and leaves out a claim the service is resuming
+- [x] A test: a claim whose stub model raises `ModelRateLimitError` once carries on from its last saved step in the same thread, with its attempts unchanged and one decision
+- [x] A test: a claim that keeps hitting rate limits stays `in_progress` when the worker's retries run out, and the dispatch finishes the other claims
+- [x] A test: a claim that fails with another error goes back to the queue and is tried once more in the same dispatch; one that fails twice is left for a handler; neither stops the dispatch
+- [x] A test: the dispatch's summary counts the approvals, declines and referrals, lists each payout waiting for sign-off and each claim left for a handler or still in progress, with its model cost and time, all from the records
+- [x] A test: a dispatch's model calls and stretches of work are recorded with its run, failed attempts included
+- [x] A test: `uv run -m agent CLM-1001` works that one claim with no run; `uv run -m agent` with no claim id prints how to use it
+- [x] `agent/queue.py`, `backend/instructions/queue.md`, `update_todos` and the `todos` column are gone, and `grep -rn "write_todos\|MissedClaims" agent backend` finds nothing
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+
+**Notes:**
+- LangGraph is now 1.3.3. In 1.2.12, a `Send` task's `error_handler` ran and the dispatch finished, but the error was still raised at the end. 1.3.3 fixes that, and every earlier test passes on it.
+- Three things came forward from phase 3, so the dashboard and `npm run check` keep working between commits:
+  - the run panel showing the latest dispatch, read only
+  - the instructions page with only the claim agent's instructions
+  - the end-to-end test of a dispatch played out through the API, in place of the to-do test
+
+  Phase 3 adds the start form, the service's runs and the stand-in.
 
 ## Phase 3: Starting a dispatch from the dashboard
 

@@ -9,7 +9,6 @@ import os
 from datetime import UTC, datetime
 from typing import Any
 
-from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
@@ -68,15 +67,6 @@ def flush_traces() -> None:
     """Send any traces still waiting to Langfuse."""
     if os.getenv("LANGFUSE_PUBLIC_KEY"):
         get_client().flush()
-
-
-def retries() -> ModelRetryMiddleware:
-    """Retry a model call of the queue agent that times out or errors."""
-    return ModelRetryMiddleware(
-        max_retries=graph.MODEL_RETRIES,
-        on_failure="error",
-        initial_delay=graph.RETRY_DELAY,
-    )
 
 
 def steps(message: BaseMessage) -> list[tuple[str, str]]:

@@ -1,4 +1,4 @@
-import type { Status, TodoStatus } from "./api";
+import type { RunStatus, Status } from "./api";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -33,12 +33,31 @@ export const STATUS_LABELS: Record<Status, string> = {
   needs_handler: "Left for a handler",
 };
 
-export const TODO_LABELS: Record<TodoStatus, string> = {
-  to_do: "To do",
-  in_progress: "In progress",
-  done: "Done",
-  left_for_handler: "Left for a handler",
+export const RUN_LABELS: Record<RunStatus, string> = {
+  running: "Running",
+  finished: "Finished",
+  stopped: "Stopped",
 };
+
+const fineDollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
+
+export function cost(amount: number): string {
+  return fineDollars.format(amount);
+}
+
+export function duration(seconds: number): string {
+  const whole = Math.round(seconds);
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  return minutes
+    ? `${String(minutes)} min ${String(rest)} s`
+    : `${String(rest)} s`;
+}
 
 const DECISION_LABELS: Record<string, string> = {
   approve: "Approved",

@@ -28,9 +28,8 @@ def test_unknown_document_or_section_is_404(client):
     assert response.json()["detail"] == "No section 15 in claims_manual"
 
 
-def test_instructions_for_the_queue_and_a_claim(client):
+def test_instructions_for_working_a_claim(client):
     instructions = client.get("/api/instructions").json()
-    assert "running the claims queue" in instructions["queue"]
     assert "working one claim" in instructions["claim"]
     assert "read_section" in instructions["claim"]
 

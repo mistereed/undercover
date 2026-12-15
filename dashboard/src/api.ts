@@ -120,24 +120,51 @@ export interface Handler {
 }
 
 export interface AgentInstructions {
-  queue: string;
   claim: string;
 }
 
-export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
-
-export interface TodoItem {
-  text: string;
-  status: TodoStatus;
-}
+export type RunStatus = "running" | "finished" | "stopped";
 
 export interface Run {
   run_id: number;
-  cap: number;
-  todos: TodoItem[];
-  summary: string | null;
+  kind: "dispatch" | "evaluation";
+  n: number;
+  model: string;
+  reasoning_effort: string;
+  status: RunStatus;
   started_at: string;
   finished_at: string | null;
+  claim_ids: string[];
+}
+
+export interface RunClaim {
+  claim_id: string;
+  customer_name: string;
+  status: Status;
+  decision: string | null;
+  payout: number | null;
+}
+
+export interface HeldPayout {
+  claim_id: string;
+  payout: number;
+}
+
+export interface RunSummary {
+  approved: number;
+  declined: number;
+  referred: number;
+  awaiting_sign_off: HeldPayout[];
+  left_for_handler: string[];
+  unfinished: string[];
+}
+
+export interface DispatchDetail {
+  run: Run;
+  claims: RunClaim[];
+  summary: RunSummary;
+  model_cost: number;
+  seconds: number;
 }
 
 export async function postJson<T>(url: string, body: unknown): Promise<T> {

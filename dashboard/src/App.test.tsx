@@ -30,7 +30,7 @@ it("routes to a claim and to the instructions", async () => {
   stubApi({
     "/api/claims": CLAIMS,
     "/api/claims/CLM-1003": claimDetail(),
-    "/api/instructions": { queue: "Run the queue.", claim: "Decide claims." },
+    "/api/instructions": { claim: "Decide claims." },
   });
   render(<App />);
   go("#/claims/CLM-1003");

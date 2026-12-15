@@ -166,22 +166,17 @@ td.number {
 }
 
 .state-needs_handler,
-.todo-left_for_handler {
+.run-stopped {
   background: var(--crimson);
   color: #ffffff;
 }
 
-.todo-to_do {
-  background: var(--teal);
-  color: var(--navy);
-}
-
-.todo-in_progress {
+.run-running {
   background: var(--sand);
   color: var(--navy);
 }
 
-.todo-done {
+.run-finished {
   background: var(--slate);
   color: #ffffff;
 }
@@ -196,37 +191,41 @@ td.number {
 
 @media (prefers-color-scheme: dark) {
   .state-decided,
-  .todo-done {
+  .run-finished {
     background: #3b6577;
   }
 }
 
-.todos {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.todos + h3,
-.instructions + h3 {
-  margin-top: 1.5rem;
-}
-
-.todos li {
+.figures {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.4rem 0;
+  flex-wrap: wrap;
+  gap: 2rem;
+  margin: 1rem 0;
 }
 
-.todos li + li {
-  border-top: 1px solid var(--rule);
+.figures div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.figures dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.figures dd {
+  margin: 0;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 1.1rem;
 }
 
 .run-summary {
-  margin: 0;
-  white-space: pre-wrap;
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
 }
 
 .muted {

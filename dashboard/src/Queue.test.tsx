@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Queue } from "./Queue";
-import { CLAIMS, stubApi } from "./testing";
+import { CLAIMS, dispatchDetail, stubApi } from "./testing";
 
 afterEach(() => {
   cleanup();
@@ -27,24 +27,17 @@ it("lists each claim with where it stands", async () => {
   expect(screen.getByText("$1,250.00")).toBeDefined();
 });
 
-it("shows the agent's latest run above the queue", async () => {
+it("shows the latest dispatch above the queue", async () => {
   stubApi({
     "/api/claims": CLAIMS,
-    "/api/runs/latest": {
-      run_id: 1,
-      cap: 2,
-      todos: [{ text: "CLM-1001 Maya Patel, trip delay", status: "done" }],
-      summary: null,
-      started_at: "2026-12-09T15:00:00+00:00",
-      finished_at: null,
-    },
+    "/api/dispatches/latest": dispatchDetail(),
   });
   render(<Queue />);
   expect(
-    await screen.findByText("CLM-1001 Maya Patel, trip delay"),
+    await screen.findByRole("table", { name: "Claims in this dispatch" }),
   ).toBeDefined();
   expect(
-    screen.getByRole("heading", { name: "The agent's run" }),
+    screen.getByRole("heading", { name: "The latest dispatch" }),
   ).toBeDefined();
 });
 

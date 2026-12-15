@@ -1,53 +1,125 @@
-import type { Run } from "./api";
-import { dateTime, TODO_LABELS } from "./format";
+import type { DispatchDetail, Run, RunSummary } from "./api";
+import {
+  cost,
+  dateTime,
+  decisionLabel,
+  duration,
+  money,
+  RUN_LABELS,
+} from "./format";
 import { usePolling } from "./hooks";
+import { StateLabel } from "./StateLabel";
 
-function RunDetails({ run }: Readonly<{ run: Run }>) {
+function progress(run: Run): string {
+  if (run.status === "running") return "The claim agents are working.";
+  if (run.status === "stopped")
+    return "It stopped before it finished. The next dispatch carries on its claims.";
+  return `Finished ${dateTime(run.finished_at ?? run.started_at)}.`;
+}
+
+function Summary({ summary }: Readonly<{ summary: RunSummary }>) {
+  return (
+    <>
+      <h3>Summary</h3>
+      <p>
+        {summary.approved} approved, {summary.declined} declined,{" "}
+        {summary.referred} referred.
+      </p>
+      <ul className="run-summary">
+        {summary.awaiting_sign_off.map((held) => (
+          <li key={held.claim_id}>
+            {held.claim_id} is waiting for a sign-off of {money(held.payout)}.
+          </li>
+        ))}
+        {summary.left_for_handler.map((claimId) => (
+          <li key={claimId}>{claimId} is left for a handler.</li>
+        ))}
+        {summary.unfinished.map((claimId) => (
+          <li key={claimId}>
+            {claimId} is still in progress for the next dispatch.
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Dispatch({ detail }: Readonly<{ detail: DispatchDetail }>) {
+  const { run, claims } = detail;
   return (
     <>
       <p className="muted">
-        Started {dateTime(run.started_at)}, capped at {run.cap}{" "}
-        {run.cap === 1 ? "claim" : "claims"}.{" "}
-        {run.finished_at
-          ? `Finished ${dateTime(run.finished_at)}.`
-          : "The agent is working."}
+        <span className={`state run-${run.status}`}>
+          {RUN_LABELS[run.status]}
+        </span>{" "}
+        Started {dateTime(run.started_at)} with up to {run.n} claim{" "}
+        {run.n === 1 ? "agent" : "agents"} at once. {progress(run)}
       </p>
-      {run.todos.length === 0 ? (
-        <p>The agent is planning its to-do list.</p>
+      <dl className="figures">
+        <div>
+          <dt>Claims</dt>
+          <dd>{claims.length}</dd>
+        </div>
+        <div>
+          <dt>Model cost</dt>
+          <dd>{cost(detail.model_cost)}</dd>
+        </div>
+        <div>
+          <dt>Time</dt>
+          <dd>{duration(detail.seconds)}</dd>
+        </div>
+      </dl>
+      {claims.length === 0 ? (
+        <p>There were no claims to work.</p>
       ) : (
-        <ul className="todos" aria-label="To-do list">
-          {run.todos.map((todo) => (
-            <li key={todo.text}>
-              <span>{todo.text}</span>
-              <span className={`state todo-${todo.status}`}>
-                {TODO_LABELS[todo.status]}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <table aria-label="Claims in this dispatch">
+          <thead>
+            <tr>
+              <th>Claim</th>
+              <th>Customer</th>
+              <th>State</th>
+              <th>Decision</th>
+              <th className="number">Payout</th>
+            </tr>
+          </thead>
+          <tbody>
+            {claims.map((claim) => (
+              <tr key={claim.claim_id}>
+                <td>
+                  <a className="mono" href={`#/claims/${claim.claim_id}`}>
+                    {claim.claim_id}
+                  </a>
+                </td>
+                <td>{claim.customer_name}</td>
+                <td>
+                  <StateLabel status={claim.status} />
+                </td>
+                <td>{claim.decision ? decisionLabel(claim.decision) : ""}</td>
+                <td className="number">
+                  {claim.payout === null ? "" : money(claim.payout)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
-      {run.summary && (
-        <>
-          <h3>Summary</h3>
-          <p className="run-summary">{run.summary}</p>
-        </>
-      )}
+      {run.status !== "running" && <Summary summary={detail.summary} />}
     </>
   );
 }
 
 export function RunPanel() {
-  const { data: run, failed } = usePolling<Run | null>(
-    "/api/runs/latest",
+  const { data, failed } = usePolling<DispatchDetail | null>(
+    "/api/dispatches/latest",
     2000,
   );
 
   return (
     <section className="panel">
-      <h2>The agent's run</h2>
+      <h2>The latest dispatch</h2>
       {failed && <p className="alert">The backend isn't responding.</p>}
-      {run === null && <p>No runs yet.</p>}
-      {run && <RunDetails run={run} />}
+      {data === null && <p>No dispatches yet.</p>}
+      {data && <Dispatch detail={data} />}
     </section>
   );
 }

@@ -5,6 +5,8 @@ WORK = {
     "seconds": 12.5,
 }
 
+DISPATCH = {"n": 1, "model": "stub", "reasoning_effort": "none", "claim_ids": []}
+
 
 def test_a_model_call_and_a_stretch_of_work_with_no_run_are_recorded(client):
     assert client.post("/api/claims/CLM-1001/model-calls", json=CALL).json() == CALL
@@ -12,7 +14,7 @@ def test_a_model_call_and_a_stretch_of_work_with_no_run_are_recorded(client):
 
 
 def test_they_are_recorded_with_a_run(client):
-    run_id = client.post("/api/runs", json={"cap": 1}).json()["run_id"]
+    run_id = client.post("/api/runs/dispatches", json=DISPATCH).json()["run_id"]
     call = {**CALL, "run_id": run_id}
     assert client.post("/api/claims/CLM-1001/model-calls", json=call).status_code == 200
 

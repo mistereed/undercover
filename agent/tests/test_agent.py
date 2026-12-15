@@ -5,7 +5,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langfuse.langchain import CallbackHandler
 
-from agent import graph, main, queue, tools
+from agent import graph, harness, main, tools
 from agent.tests.conftest import FlakyModel, StubModel, call
 
 
@@ -173,7 +173,7 @@ def test_run_raises_when_the_model_keeps_failing(api):
 
 def test_a_claim_agent_that_never_stops_is_cut_off_and_released(api):
     endless = (act("get_claim", {"claim_id": "CLM-1001"}, str(n)) for n in count())
-    line = queue.work_one("CLM-1001", StubModel(messages=endless))
+    line = harness.start_one("CLM-1001", StubModel(messages=endless))
     assert line.startswith("CLM-1001  put back in the queue to try again")
     assert "Stopped after 30 model calls" in line
     calls = [t for t in texts(api, "CLM-1001") if t.startswith("get_claim {")]

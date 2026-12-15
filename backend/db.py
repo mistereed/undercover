@@ -31,6 +31,7 @@ DEFAULT_PATH = Path(__file__).parent / "undercover.db"
 SCHEMA = "undercover"
 POOL_SIZE = 4
 POOL_RECYCLE_SECONDS = 300
+POOL_WAIT_SECONDS = 120
 
 metadata = MetaData()
 
@@ -105,11 +106,21 @@ runs = Table(
     "runs",
     metadata,
     Column("run_id", Integer, primary_key=True, autoincrement=True),
-    Column("cap", Integer, nullable=False),
-    Column("todos", Text, nullable=False),
-    Column("summary", Text),
+    Column("kind", Text, nullable=False),
+    Column("n", Integer, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("reasoning_effort", Text, nullable=False),
+    Column("status", Text, nullable=False),
     Column("started_at", Text, nullable=False),
     Column("finished_at", Text),
+)
+
+run_claims = Table(
+    "run_claims",
+    metadata,
+    Column("run_id", Integer, ForeignKey("runs.run_id"), primary_key=True),
+    Column("claim_id", Text, ForeignKey("claims.claim_id"), primary_key=True),
+    Column("position", Integer, nullable=False),
 )
 
 
@@ -161,7 +172,9 @@ def foreign_keys_on(dbapi_connection: Any, _: Any) -> None:
 
 @cache
 def engine_for(database_url: str) -> Engine:
-    """Make one engine for a database, with at most four connections on Postgres."""
+    """Make one engine for a database, with at most four connections on Postgres. A
+    request waits for a free connection rather than fail, as 25 claim agents can be
+    calling at once."""
     if database_url.startswith("sqlite"):
         sqlite = create_engine(
             database_url, connect_args={"check_same_thread": False, "timeout": 10}
@@ -173,6 +186,7 @@ def engine_for(database_url: str) -> Engine:
         pool_size=POOL_SIZE,
         max_overflow=0,
         pool_recycle=POOL_RECYCLE_SECONDS,
+        pool_timeout=POOL_WAIT_SECONDS,
         connect_args={"options": f"-c search_path={SCHEMA}"},
     )
 

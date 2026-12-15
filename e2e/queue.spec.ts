@@ -25,33 +25,37 @@ test("the queue updates without a reload", async ({ page, request }) => {
   await expect(row).toContainText("In progress");
 });
 
-test("the queue page shows the agent's run and its to-do list", async ({
+test("the queue page shows the latest dispatch and its summary", async ({
   page,
   request,
 }) => {
-  const run = await request.post("/api/runs", { data: { cap: 2 } });
-  const { run_id } = (await run.json()) as { run_id: number };
-  await page.goto("/");
-  const panel = page.locator("section", {
-    has: page.getByRole("heading", { name: "The agent's run" }),
-  });
-  await expect(panel).toContainText("capped at 2 claims");
-  await request.put(`/api/runs/${String(run_id)}/todos`, {
+  const opened = await request.post("/api/runs/dispatches", {
     data: {
-      todos: [
-        { text: "CLM-1024 trip delay", status: "done" },
-        { text: "CLM-1025 baggage", status: "in_progress" },
-      ],
+      n: 2,
+      model: "openai/gpt-6-luna",
+      reasoning_effort: "low",
+      claim_ids: ["CLM-1024", "CLM-1025"],
     },
   });
-  const items = panel.getByRole("listitem");
-  await expect(items).toHaveCount(2);
-  await expect(items.first()).toContainText("Done");
-  await expect(items.last()).toContainText("In progress");
-  await request.post(`/api/runs/${String(run_id)}/finish`, {
-    data: { summary: "Worked 2 claims." },
+  const { run_id } = (await opened.json()) as { run_id: number };
+  await page.goto("/");
+  const panel = page.locator("section", {
+    has: page.getByRole("heading", { name: "The latest dispatch" }),
   });
-  await expect(panel).toContainText("Worked 2 claims.");
+  await expect(panel).toContainText("up to 2 claim agents at once");
+  const rows = panel.getByRole("table").getByRole("row");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText("CLM-1024");
+  await expect(rows.nth(2)).toContainText("CLM-1025");
+  await request.post("/api/claims/CLM-1024/start", {
+    data: { thread_id: "e2e" },
+  });
+  await expect(rows.nth(1)).toContainText("In progress");
+  await request.post(`/api/runs/${String(run_id)}/finish`);
+  await expect(panel).toContainText("0 approved, 0 declined, 0 referred.");
+  await expect(panel).toContainText(
+    "CLM-1024 is still in progress for the next dispatch.",
+  );
 });
 
 test("a claim that fails twice is left for a handler", async ({
@@ -65,7 +69,10 @@ test("a claim that fails twice is left for a handler", async ({
     await request.post("/api/claims/CLM-1024/release", { data: { reason } });
   }
   await page.goto("/");
-  const row = page.locator("tr", { hasText: "CLM-1024" });
+  const queue = page.locator("section", {
+    has: page.getByRole("heading", { name: "Claims queue" }),
+  });
+  const row = queue.locator("tr", { hasText: "CLM-1024" });
   await expect(row.locator(".state")).toHaveText("Left for a handler");
   await expect(row.locator(".state")).toHaveCSS(
     "background-color",

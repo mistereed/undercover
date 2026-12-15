@@ -9,6 +9,8 @@ from agent.tests.conftest import StubModel
 from agent.tests.test_agent import act, decision, stub
 from backend import db
 
+DISPATCH = {"n": 1, "model": "stub", "reasoning_effort": "none", "claim_ids": []}
+
 
 def priced(message, input_tokens, output_tokens, cost):
     """A model reply with the usage and cost OpenRouter reports."""
@@ -28,7 +30,7 @@ def rows(table, claim_id):
 
 
 def a_run(api):
-    return api.post("/api/runs", json={"cap": 1}).json()["run_id"]
+    return api.post("/api/runs/dispatches", json=DISPATCH).json()["run_id"]
 
 
 def test_each_model_call_is_recorded_with_its_tokens_cost_and_run(api):
