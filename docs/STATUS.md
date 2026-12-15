@@ -1,6 +1,6 @@
 # Status
 
-The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`; and durable state from `docs/DURABLE.md`, built to `docs/PLAN_DURABLE.md`. All six phases of durable state are done. A swarm of claim agents and a scoreboard, from `docs/SWARM.md`, is being built to `docs/PLAN_SWARM.md`: phases 1 and 2 (GPT-6 Luna by default, the cost and time of every claim, and the dispatcher in place of the queue agent) are done.
+The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`; and durable state from `docs/DURABLE.md`, built to `docs/PLAN_DURABLE.md`. All six phases of durable state are done. A swarm of claim agents and a scoreboard, from `docs/SWARM.md`, is being built to `docs/PLAN_SWARM.md`: phases 1 to 3 (GPT-6 Luna by default, the cost and time of every claim, the dispatcher in place of the queue agent, and starting a dispatch from the dashboard) are done.
 
 ## What's built
 
@@ -25,12 +25,13 @@ The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the
 - `agent/harness.py`: `work_claim(claim_id, run_id)` carries a claim in progress on from its last saved step, or starts a waiting claim in a new thread, each claim graph in a context of its own. A claim whose agent fails with an error, or stops without a decision, is released as before; a rate limit or a timeout is left to the dispatcher.
 - `agent/dispatcher.py`: the dispatcher, a LangGraph graph with no model, in the style of `labs/week2day4.ipynb`. `list_claims` lists every claim in progress, then every waiting claim, oldest submitted first, leaving out any the service is resuming, and records the dispatch with `open_dispatch`. One `Send` per claim runs `work_claim` with up to N at once (`max_concurrency`). A rate limit or timeout waits and carries the claim on as the same attempt, up to three tries; after that the claim stays in progress for the next dispatch. A claim put back in the queue after an error is tried once more. `finish_run` marks the dispatch finished once every claim agent has finished.
 - Each claim run gets its own `PostgresSaver` on the process's pool: up to 4 connections in the agent's service, 2 for the command line, and a claim agent waits for a free one rather than fail.
-- `agent/service.py`: the agent's service, FastAPI on port 8002. `resume_claim` answers at once and carries the claim on in the background, only if it is paused for a sign-off that has now been given.
+- `agent/service.py`: the agent's service, FastAPI on port 8002. `start_dispatch` answers 202 at once and runs the dispatcher in the background with up to N claim agents at once; while a dispatch is running, another start gets 409. When the service starts, it marks any dispatch left running from before as stopped, and the next dispatch carries its claims on. `resume_claim` answers at once and carries the claim on in the background, only if it is paused for a sign-off that has now been given; the dispatcher leaves out a claim being resumed.
+- `backend/agent_service.py`: the backend's calls to the agent's service. A start passes on the service's refusal, or says "The agent's service isn't running. Start it with npm run dev." if it can't be reached.
 - `dashboard/`: React, Vite and TypeScript in the brand from `docs/BRAND.md`, light and dark. It has three pages, on hash routes:
-  - The queue (`#/`): the latest dispatch (each of its claims and where it stands, its model cost and time, and once it has finished, a summary from the records) above every claim and where it stands, both refreshing every two seconds.
+  - The queue (`#/`): a start form (claim agents at once, 1 to 25, 3 to start with, and "Start dispatch", off while a dispatch is running, with the reason if a start is refused), the latest dispatch (each of its claims and where it stands, its model cost and time, and once it has finished, a summary from the records) above every claim and where it stands, both refreshing every two seconds.
   - A claim (`#/claims/CLM-1001`) in full: the policy, the customer's earlier claims, the agent's decision and payment, and its steps as it works (refreshing every second). When a payout over the limit is waiting, a "Sign off" panel appears. After a sign-off it shows who signed off and when while the agent pays. A claim left for a handler shows "Left for a handler" in Crimson.
   - The agent's instructions (`#/instructions`), read only, under "Working a claim".
-- `e2e/`: Playwright tests on their own SQLite database (`e2e/undercover-e2e.db`) and ports (backend 8001, dashboard 5174), seeded fresh each run, with a stand-in for the agent's service on port 8003. So `npm run check` never touches Supabase or the services of `npm run dev`.
+- `e2e/`: Playwright tests on their own SQLite database (`e2e/undercover-e2e.db`) and ports (backend 8001, dashboard 5174), seeded fresh each run, with a stand-in for the agent's service on port 8003 that records every request with its path and body. So `npm run check` never touches Supabase or the services of `npm run dev`.
 
 ## Commands
 
@@ -73,8 +74,10 @@ The backend:
 | `get_instructions` | `GET /api/instructions` |
 | `list_sections` | `GET /api/documents/{name}/sections` |
 | `read_section` | `GET /api/documents/{name}/sections/{number}` |
+| `start_dispatch` | `POST /api/dispatches` |
 | `open_dispatch` | `POST /api/runs/dispatches` |
 | `finish_run` | `POST /api/runs/{run_id}/finish` |
+| `stop_running_runs` | `POST /api/runs/stop` |
 | `get_latest_dispatch` | `GET /api/dispatches/latest` |
 | `start_claim` | `POST /api/claims/{claim_id}/start` |
 | `release_claim` | `POST /api/claims/{claim_id}/release` |
@@ -90,4 +93,5 @@ The agent's service:
 | Operation | Route |
 |---|---|
 | `health` | `GET /health` |
+| `start_dispatch` | `POST /dispatches` |
 | `resume_claim` | `POST /claims/{claim_id}/resume` |

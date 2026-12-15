@@ -93,7 +93,7 @@ def test_a_claim_signed_off_while_the_agent_was_away_is_paid_by_the_next_dispatc
 
 
 def test_the_service_resumes_a_claim_paused_for_sign_off(api, monkeypatch):
-    monkeypatch.setattr(service, "claim_model", no_model())
+    monkeypatch.setattr(service, "claim_model", lambda _: no_model())
     main.run("CLM-1002", "t1", stub("CLM-1002", 1250, "Waiting for sign-off."))
     api.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-01"})
     with TestClient(service.app) as agent_service:
@@ -107,7 +107,7 @@ def test_the_service_resumes_a_claim_paused_for_sign_off(api, monkeypatch):
 
 
 def test_the_service_leaves_a_claim_that_is_not_paused(api, monkeypatch):
-    monkeypatch.setattr(service, "claim_model", no_model())
+    monkeypatch.setattr(service, "claim_model", lambda _: no_model())
     api.post("/api/claims/CLM-1001/start", json={"thread_id": "t1"})
     with TestClient(service.app) as agent_service:
         assert agent_service.post("/claims/CLM-1001/resume").status_code == 202

@@ -1,19 +1,17 @@
 """The UnderCover backend."""
 
 import json
-import os
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-import httpx
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, RowMapping, func, insert, select, update
 
-from backend import db
+from backend import agent_service, db
 from backend.payout import Benefit, Line, Payout, work_out_payout
 from backend.records import DOCUMENTS, PAYOUT_LIMIT, policy_wording, sections
 from backend.seed import seed_if_missing
@@ -21,8 +19,6 @@ from backend.seed import seed_if_missing
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 TRIES = 2
 MOST_AT_ONCE = 25
-AGENT_URL = "http://127.0.0.1:8002"
-AGENT_TIMEOUT = 5
 
 
 @asynccontextmanager
@@ -115,6 +111,18 @@ class NewDispatch(BaseModel):
     model: str = Field(min_length=1)
     reasoning_effort: str = Field(min_length=1)
     claim_ids: list[str]
+
+
+class NewDispatchStart(BaseModel):
+    n: int = Field(ge=1, le=MOST_AT_ONCE)
+
+
+class Started(BaseModel):
+    n: int
+
+
+class StopBefore(BaseModel):
+    started_before: str = Field(min_length=1)
 
 
 class Run(BaseModel):
@@ -523,6 +531,25 @@ def run_seconds(run: Run) -> float:
     return (finished - datetime.fromisoformat(run.started_at)).total_seconds()
 
 
+@app.post("/api/runs/stop", operation_id="stop_running_runs")
+def stop_running_runs(before: StopBefore, conn: Conn) -> list[int]:
+    """Mark every run still running that started before a time as stopped."""
+    stopped = conn.execute(
+        update(db.runs)
+        .where(db.runs.c.status == "running")
+        .where(db.runs.c.started_at < before.started_before)
+        .values(status="stopped", finished_at=db.now())
+        .returning(db.runs.c.run_id)
+    ).scalars()
+    return sorted(stopped)
+
+
+@app.post("/api/dispatches", operation_id="start_dispatch", status_code=202)
+def start_dispatch(start: NewDispatchStart) -> Started:
+    """Start a dispatch of up to N claim agents at once through the agent's service."""
+    return Started(**agent_service.start_dispatch(start.n))
+
+
 @app.get("/api/dispatches/latest", operation_id="get_latest_dispatch")
 def get_latest_dispatch(conn: Reader) -> DispatchDetail | None:
     """Get the newest dispatch with its claims, summary, model cost and time."""
@@ -701,14 +728,6 @@ def pay_claim(claim_id: str, payment: NewPayment, conn: Conn) -> ClaimDetail:
     return claim_detail(conn, claim_id)
 
 
-def tell_agent(claim_id: str) -> None:
-    """Tell the agent's service a claim is signed off. If it can't be reached, the
-    sign-off stands and the agent picks the claim up the next time it runs."""
-    url = os.getenv("UNDERCOVER_AGENT", AGENT_URL)
-    with suppress(httpx.HTTPError):
-        httpx.post(f"{url}/claims/{claim_id}/resume", timeout=AGENT_TIMEOUT)
-
-
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(
     claim_id: str, sign_off: SignOff, conn: Conn, background: BackgroundTasks
@@ -737,5 +756,5 @@ def sign_off_claim(
     )
     text = f"Signed off by {handler['name']}. The agent pays it next."
     add_claim_step(conn, claim_id, Step(kind="message", text=text, at=when))
-    background.add_task(tell_agent, claim_id)
+    background.add_task(agent_service.tell_about_sign_off, claim_id)
     return claim_detail(conn, claim_id)

@@ -1,3 +1,6 @@
+import { useState } from "react";
+import type { SubmitEvent } from "react";
+import { postJson } from "./api";
 import type { DispatchDetail, Run, RunSummary } from "./api";
 import {
   cost,
@@ -108,6 +111,51 @@ function Dispatch({ detail }: Readonly<{ detail: DispatchDetail }>) {
   );
 }
 
+export const MOST_AT_ONCE = 25;
+
+function StartDispatch({ running }: Readonly<{ running: boolean }>) {
+  const [n, setN] = useState(3);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSending(true);
+    setError("");
+    postJson("/api/dispatches", { n })
+      .catch((e: unknown) => {
+        setError(e instanceof Error ? e.message : "The dispatch didn't start.");
+      })
+      .finally(() => {
+        setSending(false);
+      });
+  };
+
+  return (
+    <>
+      <form className="start-dispatch" onSubmit={submit}>
+        <label>
+          Claim agents at once{" "}
+          <input
+            type="number"
+            min={1}
+            max={MOST_AT_ONCE}
+            required
+            value={n}
+            onChange={(e) => {
+              setN(e.target.valueAsNumber);
+            }}
+          />
+        </label>
+        <button type="submit" disabled={sending || running}>
+          Start dispatch
+        </button>
+      </form>
+      {error && <p className="alert">{error}</p>}
+    </>
+  );
+}
+
 export function RunPanel() {
   const { data, failed } = usePolling<DispatchDetail | null>(
     "/api/dispatches/latest",
@@ -117,6 +165,7 @@ export function RunPanel() {
   return (
     <section className="panel">
       <h2>The latest dispatch</h2>
+      <StartDispatch running={data?.run.status === "running"} />
       {failed && <p className="alert">The backend isn't responding.</p>}
       {data === null && <p>No dispatches yet.</p>}
       {data && <Dispatch detail={data} />}

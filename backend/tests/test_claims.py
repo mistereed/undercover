@@ -201,7 +201,7 @@ def test_a_sign_off_tells_the_agent_once_it_is_saved(client, monkeypatch):
         told.append((url, status))
 
     monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:8003")
-    monkeypatch.setattr(main.httpx, "post", agent_service)
+    monkeypatch.setattr(main.agent_service.httpx, "post", agent_service)
     start(client)
     decide(client, payout=1250)
     sign_off(client)

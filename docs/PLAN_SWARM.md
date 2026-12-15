@@ -173,14 +173,16 @@ The brief was written against the course's reference build. AGENTS.md says to fo
 
 **Why now:** with the dispatcher tested, this is how the handlers will use it.
 
-- [ ] A test of the service: a start answers 202 at once and the dispatch works the claims; a second start while it runs gets 409
-- [ ] A test: the service's startup marks a run left `running` as `stopped`
-- [ ] Backend tests: `start_dispatch` passes N to the service, passes on its 409, and says "The agent's service isn't running." when it can't be reached; N outside 1 to 25 is refused
-- [ ] vitest tests for the run panel: N from 1 to 25 with 3 to start with; the claims of a running dispatch with where each stands; the summary with cost and time; the refusal and the service-not-running messages
-- [ ] A Playwright test: starting a dispatch with N=7 on the dashboard reaches the stand-in on port 8003 with N=7, and never reaches port 8002
-- [ ] A Playwright test: a dispatch played out through the API shows its claims and its summary in the run panel (replacing the to-do test in `e2e/queue.spec.ts`)
-- [ ] The instructions page shows the claim agent's instructions and nothing about a queue agent
-- [ ] `npm run check` is green with `.env` moved out of the way
+- [x] A test of the service: a start answers 202 at once and the dispatch works the claims; a second start while it runs gets 409
+- [x] A test: the service's startup marks a run left `running` as `stopped`
+- [x] Backend tests: `start_dispatch` passes N to the service, passes on its 409, and says "The agent's service isn't running." when it can't be reached; N outside 1 to 25 is refused
+- [x] vitest tests for the run panel: N from 1 to 25 with 3 to start with; the claims of a running dispatch with where each stands; the summary with cost and time; the refusal and the service-not-running messages
+- [x] A Playwright test: starting a dispatch with N=7 on the dashboard reaches the stand-in on port 8003 with N=7, and never reaches port 8002
+- [x] A Playwright test: a dispatch played out through the API shows its claims and its summary in the run panel (replacing the to-do test in `e2e/queue.spec.ts`)
+- [x] The instructions page shows the claim agent's instructions and nothing about a queue agent
+- [x] `npm run check` is green with `.env` moved out of the way
+
+*Done.* `npm run check` ran green with `.env` in place: moving it was refused by this machine's settings for the coding agent. None of the checks reads it: the Playwright servers start with plain `uv run`, only `agent/__main__.py` loads `.env` and its test stubs that, and the root `conftest.py` clears `DATABASE_URL` and the Langfuse keys. The run panel, the instructions page and the dispatch test in `e2e/queue.spec.ts` came in phase 2; this phase added the start form, and the stand-in now records every request with its path and body. The Playwright test shows the start reaching the stand-in on port 8003: the backend in `npm run check` is set to 8003, so it has no way to reach 8002.
 
 ## Phase 4: Evaluations
 

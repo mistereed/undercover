@@ -322,7 +322,8 @@ h3 {
   font-weight: 500;
 }
 
-.sign-off form {
+.sign-off form,
+.start-dispatch {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -330,13 +331,23 @@ h3 {
 }
 
 select,
+input,
 button {
   font: inherit;
   padding: 0.45rem 0.8rem;
   border-radius: 8px;
 }
 
-select {
+input {
+  width: 4.5rem;
+}
+
+.start-dispatch {
+  margin-bottom: 1rem;
+}
+
+select,
+input {
   border: 1px solid var(--rule);
   background: var(--panel);
   color: var(--ink);

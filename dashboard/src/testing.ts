@@ -5,7 +5,9 @@ export function stubApi(routes: Record<string, unknown>) {
     const key = init?.method === "POST" ? `POST ${url}` : url;
     if (!(key in routes))
       return Promise.resolve(new Response("", { status: 404 }));
-    return Promise.resolve(new Response(JSON.stringify(routes[key])));
+    const reply = routes[key];
+    if (reply instanceof Response) return Promise.resolve(reply.clone());
+    return Promise.resolve(new Response(JSON.stringify(reply)));
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;

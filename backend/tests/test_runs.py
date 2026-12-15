@@ -1,5 +1,7 @@
+import httpx
 from sqlalchemy import update
 
+from backend import agent_service as agent_service_module
 from backend import db
 
 
@@ -99,3 +101,58 @@ def test_finishing_an_unknown_run_is_refused(client):
 
 def test_the_instructions_are_the_claim_agents_only(client):
     assert list(client.get("/api/instructions").json()) == ["claim"]
+
+
+def test_runs_left_running_before_a_time_are_stopped(client):
+    early = client.post("/api/runs/dispatches", json=dispatch([])).json()["run_id"]
+    with db.engine().begin() as conn:
+        conn.execute(
+            update(db.runs)
+            .where(db.runs.c.run_id == early)
+            .values(started_at="2026-12-15T09:00:00+00:00")
+        )
+    late = client.post("/api/runs/dispatches", json=dispatch([])).json()["run_id"]
+    stopped = client.post(
+        "/api/runs/stop", json={"started_before": "2026-12-15T10:00:00+00:00"}
+    ).json()
+    assert stopped == [early]
+    assert client.post(f"/api/runs/{early}/finish").status_code == 409
+    assert client.post(f"/api/runs/{late}/finish").status_code == 200
+
+
+def test_a_start_passes_n_to_the_agents_service(client, monkeypatch):
+    sent = []
+
+    def agent_service(url, json, **_):
+        sent.append((url, json))
+        return httpx.Response(202, json={"n": json["n"]})
+
+    monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:8003")
+    monkeypatch.setattr(agent_service_module.httpx, "post", agent_service)
+    response = client.post("/api/dispatches", json={"n": 7})
+    assert response.status_code == 202
+    assert response.json() == {"n": 7}
+    assert sent == [("http://127.0.0.1:8003/dispatches", {"n": 7})]
+
+
+def test_a_start_passes_on_the_services_refusal(client, monkeypatch):
+    def busy(url, json, **_):
+        return httpx.Response(409, json={"detail": "A dispatch is already running."})
+
+    monkeypatch.setattr(agent_service_module.httpx, "post", busy)
+    response = client.post("/api/dispatches", json={"n": 3})
+    assert response.status_code == 409
+    assert response.json()["detail"] == "A dispatch is already running."
+
+
+def test_a_start_says_when_the_service_is_not_running(client):
+    response = client.post("/api/dispatches", json={"n": 3})
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "The agent's service isn't running. Start it with npm run dev."
+    )
+
+
+def test_a_start_needs_n_from_1_to_25(client):
+    for n in (0, 26):
+        assert client.post("/api/dispatches", json={"n": n}).status_code == 422

@@ -1,17 +1,28 @@
-// A stand-in for the agent's service on port 8003: it records each claim the
-// backend asks it to resume, and lists them at GET /calls.
+// A stand-in for the agent's service on port 8003: it records every request the
+// backend makes to it, with its path and body, and lists them at GET /calls.
 import { createServer } from "node:http";
 
-const calls: string[] = [];
+interface Call {
+  path: string;
+  body: unknown;
+}
+
+const calls: Call[] = [];
 
 createServer((request, response) => {
-  const resume = /^\/claims\/([^/]+)\/resume$/.exec(request.url ?? "");
-  if (request.method === "POST" && resume) {
-    calls.push(resume[1]);
-    response.writeHead(202, { "Content-Type": "application/json" });
-    response.end(JSON.stringify({ claim_id: resume[1] }));
+  if (request.method !== "POST") {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(calls));
     return;
   }
-  response.writeHead(200, { "Content-Type": "application/json" });
-  response.end(JSON.stringify(calls));
+  let text = "";
+  request.on("data", (chunk: Buffer) => {
+    text += chunk.toString();
+  });
+  request.on("end", () => {
+    const body: unknown = text ? JSON.parse(text) : null;
+    calls.push({ path: request.url ?? "", body });
+    response.writeHead(202, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(body ?? {}));
+  });
 }).listen(8003, "127.0.0.1");

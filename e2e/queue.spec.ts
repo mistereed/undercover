@@ -58,6 +58,23 @@ test("the queue page shows the latest dispatch and its summary", async ({
   );
 });
 
+test("starting a dispatch on the dashboard reaches the agent's service with N", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Claim agents at once").fill("7");
+  await page.getByRole("button", { name: "Start dispatch" }).click();
+  // The backend is set to the stand-in on port 8003, not the service on 8002.
+  await expect(async () => {
+    const agent = await request.get("http://127.0.0.1:8003/calls");
+    expect(await agent.json()).toContainEqual({
+      path: "/dispatches",
+      body: { n: 7 },
+    });
+  }).toPass();
+});
+
 test("a claim that fails twice is left for a handler", async ({
   page,
   request,

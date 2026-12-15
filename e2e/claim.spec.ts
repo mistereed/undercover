@@ -48,7 +48,10 @@ test("a handler's sign-off reaches the agent's service", async ({
   ).toBeHidden();
 
   const agent = await request.get("http://127.0.0.1:8003/calls");
-  expect(await agent.json()).toEqual(["CLM-1010"]);
+  expect(await agent.json()).toContainEqual({
+    path: "/claims/CLM-1010/resume",
+    body: null,
+  });
 });
 
 test("the instructions are read only", async ({ page }) => {

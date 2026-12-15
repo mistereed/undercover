@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { RunPanel } from "./RunPanel";
 import { dispatchDetail, stubApi } from "./testing";
@@ -102,4 +108,62 @@ it("says when the backend isn't responding", async () => {
   expect(
     await screen.findByText("The backend isn't responding."),
   ).toBeDefined();
+});
+
+function refusal(status: number, detail: string) {
+  return new Response(JSON.stringify({ detail }), { status });
+}
+
+it("chooses from 1 to 25 claim agents at once, 3 to start with", async () => {
+  stubApi({ "/api/dispatches/latest": null });
+  render(<RunPanel />);
+  await screen.findByText("No dispatches yet.");
+  const input = screen.getByLabelText<HTMLInputElement>("Claim agents at once");
+  expect(input.value).toBe("3");
+  expect(input.min).toBe("1");
+  expect(input.max).toBe("25");
+});
+
+it("starts a dispatch with the N chosen", async () => {
+  const fetchMock = stubApi({
+    "/api/dispatches/latest": null,
+    "POST /api/dispatches": { n: 7 },
+  });
+  render(<RunPanel />);
+  await screen.findByText("No dispatches yet.");
+  fireEvent.change(screen.getByLabelText("Claim agents at once"), {
+    target: { value: "7" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Start dispatch" }));
+  await vi.waitFor(() => {
+    expect(fetchMock).toHaveBeenCalledWith("/api/dispatches", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ n: 7 }),
+    });
+  });
+});
+
+it("can't start another dispatch while one is running", async () => {
+  stubApi({ "/api/dispatches/latest": dispatchDetail() });
+  render(<RunPanel />);
+  await screen.findByRole("table", { name: "Claims in this dispatch" });
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Start dispatch" })
+      .disabled,
+  ).toBe(true);
+});
+
+it.each([
+  [409, "A dispatch or an evaluation is already running."],
+  [503, "The agent's service isn't running. Start it with npm run dev."],
+])("shows the reason a start was refused (%i)", async (status, detail) => {
+  stubApi({
+    "/api/dispatches/latest": null,
+    "POST /api/dispatches": refusal(status, detail),
+  });
+  render(<RunPanel />);
+  await screen.findByText("No dispatches yet.");
+  fireEvent.click(screen.getByRole("button", { name: "Start dispatch" }));
+  expect(await screen.findByText(detail)).toBeDefined();
 });
