@@ -11,7 +11,8 @@ from functools import cache
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AnyMessage, SystemMessage
+from langchain_core.messages import AnyMessage, BaseMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -54,6 +55,27 @@ def claim(claim_id: str) -> dict[str, Any]:
         response = client.get(f"/api/claims/{claim_id}")
     response.raise_for_status()
     return response.json()
+
+
+def run_of(config: RunnableConfig) -> int | None:
+    """Return the dispatch or evaluation a claim is being worked in, if any."""
+    return config.get("configurable", {}).get("run")
+
+
+def record_model_call(claim_id: str, run_id: int | None, reply: BaseMessage) -> None:
+    """Record a model reply's tokens and cost, as OpenRouter reports them."""
+    usage = getattr(reply, "usage_metadata", None) or {}
+    cost = reply.response_metadata.get("token_usage", {}).get("cost") or 0.0
+    with tools.backend() as client:
+        client.post(
+            f"/api/claims/{claim_id}/model-calls",
+            json={
+                "run_id": run_id,
+                "input_tokens": usage.get("input_tokens", 0),
+                "output_tokens": usage.get("output_tokens", 0),
+                "cost": cost,
+            },
+        ).raise_for_status()
 
 
 def retry_on(error: Exception) -> bool:
@@ -113,12 +135,14 @@ def build_graph(
     model_with_tools = llm.bind_tools(tools.TOOLS)
     system_message = SystemMessage(instructions)
 
-    def agent(state: ClaimState) -> dict[str, Any]:
-        """Call the model with the conversation so far, at most 30 times."""
+    def agent(state: ClaimState, config: RunnableConfig) -> dict[str, Any]:
+        """Call the model with the conversation so far, at most 30 times, and record
+        the call's cost."""
         calls = state.get("model_calls", 0)
         if calls >= MODEL_CALL_LIMIT:
             raise ModelCallLimitError(f"Stopped after {MODEL_CALL_LIMIT} model calls")
         reply = model_with_tools.invoke([system_message, *state["messages"]])
+        record_model_call(state["claim_id"], run_of(config), reply)
         return {"messages": [reply], "model_calls": calls + 1}
 
     retries = RetryPolicy(

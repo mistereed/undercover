@@ -228,11 +228,13 @@ def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
     default = main.model()
-    assert default.model_name == "deepseek/deepseek-v4.1-flash"
+    assert default.model_name == "openai/gpt-6-luna"
     assert default.reasoning_effort == "low"
+    assert main.reasoning_effort() == "low"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     assert main.model().model_name == "openrouter/free"
     assert main.model().reasoning_effort is None
+    assert main.reasoning_effort() == "none"
 
 
 def test_the_claim_agent_has_the_section_and_payout_tools_and_cannot_pay():
@@ -278,6 +280,17 @@ def test_claims_are_traced_in_a_langfuse_session_only_with_keys(monkeypatch):
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-test")
     config: dict[str, Any] = dict(main.thread("CLM-1001-abc"))
     assert config["metadata"] == {"langfuse_session_id": "CLM-1001-abc"}
-    assert config["configurable"] == {"thread_id": "CLM-1001-abc"}
+    assert config["configurable"] == {"thread_id": "CLM-1001-abc", "run": None}
     [handler] = config["callbacks"]
     assert isinstance(handler, CallbackHandler)
+
+
+def test_a_claim_in_a_run_is_tagged_with_it_in_langfuse(monkeypatch):
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-test")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-test")
+    config: dict[str, Any] = dict(main.thread("CLM-1001-abc", 7))
+    assert config["metadata"] == {
+        "langfuse_session_id": "CLM-1001-abc",
+        "langfuse_tags": ["run-7"],
+    }
+    assert config["configurable"] == {"thread_id": "CLM-1001-abc", "run": 7}

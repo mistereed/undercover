@@ -1,6 +1,6 @@
 # Status
 
-The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`; and durable state from `docs/DURABLE.md`, built to `docs/PLAN_DURABLE.md`. All six phases of durable state are done.
+The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`; and durable state from `docs/DURABLE.md`, built to `docs/PLAN_DURABLE.md`. All six phases of durable state are done. A swarm of claim agents and a scoreboard, from `docs/SWARM.md`, is being built to `docs/PLAN_SWARM.md`: phase 1 (GPT-6 Luna by default, and the cost and time of every claim) is done.
 
 ## What's built
 
@@ -12,7 +12,7 @@ The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the
   - The payment records the sign-off.
   - A repeat of a decision or a payment already recorded counts as done and returns the claim; a different one is refused with a 409.
   - When work on a claim fails with an error, `release_claim` puts it back to `waiting` the first time and to `needs_handler` the second. An approval recorded but not paid goes to `awaiting_sign_off` for a handler to check and sign off.
-- `agent/graph.py`: the claim agent, a hand-written LangGraph graph on OpenRouter (DeepSeek V4.1 Flash at low reasoning, or `MODEL_NAME`).
+- `agent/graph.py`: the claim agent, a hand-written LangGraph graph on OpenRouter (GPT-6 Luna at low reasoning, or `MODEL_NAME` with none). Each model reply's tokens and cost, as OpenRouter reports them, are recorded with `record_model_call`, and each stretch of the agent's work on a claim with `record_claim_work`, leaving out any wait for a sign-off. Both carry the run the claim was worked in, or none, and each claim's Langfuse trace is tagged `run-<id>`.
   - The model's node retries a failed call twice and stops after 30 model calls. Its tools (`agent/tools.py`) reach the backend's API only: `get_claim`, `get_policy`, `get_customer`, `list_sections`, `read_section`, `calculate_payout` and `record_decision`. Refusals go back to the model. It looks up the sections of the wording and the manual it needs rather than reading whole documents.
   - After the model finishes, `check` reads the claim. An approval waiting for sign-off goes to `sign_off`, which waits with `interrupt()`. An approval in progress goes to `pay`, straight away or once signed off. The graph never applies the limit itself.
   - Progress is saved after every step by the Postgres checkpointer in the `undercover` schema (`durability="sync"`, at most 2 connections per process), or in memory without `DATABASE_URL`.
@@ -85,6 +85,8 @@ The backend:
 | `start_claim` | `POST /api/claims/{claim_id}/start` |
 | `release_claim` | `POST /api/claims/{claim_id}/release` |
 | `add_step` | `POST /api/claims/{claim_id}/steps` |
+| `record_model_call` | `POST /api/claims/{claim_id}/model-calls` |
+| `record_claim_work` | `POST /api/claims/{claim_id}/work` |
 | `record_decision` | `POST /api/claims/{claim_id}/decision` |
 | `pay_claim` | `POST /api/claims/{claim_id}/payment` |
 | `sign_off_claim` | `POST /api/claims/{claim_id}/sign-off` |

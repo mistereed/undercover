@@ -163,6 +163,19 @@ class SignOff(BaseModel):
     handler_id: str
 
 
+class ModelCall(BaseModel):
+    run_id: int | None
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    cost: float = Field(ge=0)
+
+
+class ClaimWork(BaseModel):
+    run_id: int | None
+    started_at: str = Field(min_length=1)
+    seconds: float = Field(ge=0)
+
+
 class PayoutRequest(BaseModel):
     benefit: Benefit
     lines: list[Line]
@@ -486,6 +499,37 @@ def add_step(claim_id: str, step: NewStep, conn: Conn) -> Step:
     recorded = Step(kind=step.kind, text=step.text, at=db.now())
     add_claim_step(conn, claim_id, recorded)
     return recorded
+
+
+def require_run(conn: Connection, run_id: int | None) -> None:
+    """Raise 404 unless there's no run or the run exists."""
+    if run_id is None:
+        return
+    found = conn.execute(select(db.runs.c.run_id).where(db.runs.c.run_id == run_id))
+    if found.scalar() is None:
+        raise HTTPException(404, f"No run {run_id}")
+
+
+@app.post("/api/claims/{claim_id}/model-calls", operation_id="record_model_call")
+def record_model_call(claim_id: str, call: ModelCall, conn: Conn) -> ModelCall:
+    """Record one model call on a claim: its tokens and cost, with its run or none."""
+    find_claim(conn, claim_id)
+    require_run(conn, call.run_id)
+    conn.execute(
+        insert(db.model_calls).values(
+            claim_id=claim_id, at=db.now(), **call.model_dump()
+        )
+    )
+    return call
+
+
+@app.post("/api/claims/{claim_id}/work", operation_id="record_claim_work")
+def record_claim_work(claim_id: str, work: ClaimWork, conn: Conn) -> ClaimWork:
+    """Record a stretch of the agent's work on a claim, with its run or none."""
+    find_claim(conn, claim_id)
+    require_run(conn, work.run_id)
+    conn.execute(insert(db.claim_work).values(claim_id=claim_id, **work.model_dump()))
+    return work
 
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")

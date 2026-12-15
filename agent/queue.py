@@ -91,11 +91,12 @@ def settle(claim_id: str, work: Callable[[], str | None]) -> str:
     return line(claim)
 
 
-def work_one(claim_id: str, llm: BaseChatModel | None = None) -> str:
+def work_one(
+    claim_id: str, llm: BaseChatModel | None = None, run_id: int | None = None
+) -> str:
     """Work one waiting claim with a fresh claim agent in a new thread."""
-    return settle(
-        claim_id, lambda: main.run(claim_id, f"{claim_id}-{uuid4().hex[:8]}", llm)
-    )
+    thread_id = f"{claim_id}-{uuid4().hex[:8]}"
+    return settle(claim_id, lambda: main.run(claim_id, thread_id, llm, run_id=run_id))
 
 
 def carry_on_one(
@@ -193,7 +194,7 @@ def queue_tools(run: QueueRun) -> list[BaseTool]:
                 f" {claim_id} stays waiting."
             )
         run.started.add(claim_id)
-        result = work_one(claim_id, run.claim_model(claim_id))
+        result = work_one(claim_id, run.claim_model(claim_id), run.run_id)
         print(result, flush=True)
         return result
 
