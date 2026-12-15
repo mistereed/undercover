@@ -54,6 +54,7 @@ export const HANDLERS = [
 export function claimDetail(overrides: Record<string, unknown> = {}) {
   return {
     claim_id: "CLM-1003",
+    evaluation_id: null,
     status: "waiting",
     thread_id: null,
     sign_off: null,
@@ -123,6 +124,8 @@ export function dispatchDetail(overrides: Record<string, unknown> = {}) {
       n: 3,
       model: "openai/gpt-6-luna",
       reasoning_effort: "low",
+      eval_set: null,
+      tiny: null,
       status: "running",
       started_at: "2026-12-15T15:00:00+00:00",
       finished_at: null,
@@ -162,5 +165,72 @@ export function dispatchDetail(overrides: Record<string, unknown> = {}) {
     model_cost: 0.0423,
     seconds: 83,
     ...overrides,
+  };
+}
+
+export const MEASURES = {
+  decision_accuracy: 0.8,
+  accuracy: 0.6,
+  cost_of_mistakes: 1550,
+  straight_through: 0.9,
+  model_cost_per_claim: 0.0123,
+  seconds_per_claim: 41,
+  seconds: 95,
+};
+
+export function evaluationRun(overrides: Record<string, unknown> = {}) {
+  return {
+    run_id: 4,
+    kind: "evaluation",
+    n: 5,
+    model: "openai/gpt-6-luna",
+    reasoning_effort: "low",
+    eval_set: "evaluation",
+    tiny: true,
+    status: "finished",
+    started_at: "2026-12-15T15:00:00+00:00",
+    finished_at: "2026-12-15T15:01:35+00:00",
+    claim_ids: ["CLM-1007-E4", "CLM-1015-E4"],
+    ...overrides,
+  };
+}
+
+export function evaluationDetail() {
+  return {
+    run: evaluationRun(),
+    measures: MEASURES,
+    model_cost: 0.0246,
+    claims: [
+      {
+        claim_id: "CLM-1007-E4",
+        source_claim_id: "CLM-1007",
+        customer_name: "Maya Patel",
+        status: "decided",
+        decision: "approve",
+        payout: 50,
+        reason: "Covered.",
+        handler_decision: "approve",
+        handler_payout: 50,
+        right: true,
+        mistake_cost: 0,
+        model_cost: 0.0121,
+        seconds: 40,
+      },
+      {
+        claim_id: "CLM-1015-E4",
+        source_claim_id: "CLM-1015",
+        customer_name: "Omar Haddad",
+        status: "in_progress",
+        decision: null,
+        payout: null,
+        reason: null,
+        handler_decision: "decline",
+        handler_payout: 0,
+        right: false,
+        mistake_cost: 50,
+        model_cost: 0.0125,
+        seconds: 42,
+      },
+    ],
   };
 }

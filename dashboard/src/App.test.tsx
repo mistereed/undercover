@@ -1,7 +1,14 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { CLAIMS, claimDetail, stubApi } from "./testing";
+import {
+  CLAIMS,
+  claimDetail,
+  evaluationDetail,
+  evaluationRun,
+  MEASURES,
+  stubApi,
+} from "./testing";
 
 afterEach(() => {
   cleanup();
@@ -39,4 +46,24 @@ it("routes to a claim and to the instructions", async () => {
   ).toBeDefined();
   go("#/instructions");
   expect(await screen.findByText("Decide claims.")).toBeDefined();
+});
+
+it("routes to the scoreboard and to an evaluation", async () => {
+  stubApi({
+    "/api/claims": CLAIMS,
+    "/api/evaluations": [{ run: evaluationRun(), measures: MEASURES }],
+    "/api/evaluations/4": evaluationDetail(),
+  });
+  render(<App />);
+  go("#/scoreboard");
+  expect(
+    await screen.findByRole("table", { name: "Evaluations" }),
+  ).toBeDefined();
+  const link = screen.getByRole("link", { name: "Scoreboard" });
+  expect(link.getAttribute("aria-current")).toBe("page");
+  go("#/evaluations/4");
+  expect(
+    await screen.findByRole("table", { name: "Claims in this evaluation" }),
+  ).toBeDefined();
+  expect(link.getAttribute("aria-current")).toBe("page");
 });

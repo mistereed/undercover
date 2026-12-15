@@ -323,7 +323,7 @@ h3 {
 }
 
 .sign-off form,
-.start-dispatch {
+.start-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -342,8 +342,17 @@ input {
   width: 4.5rem;
 }
 
-.start-dispatch {
+.start-form {
   margin-bottom: 1rem;
+}
+
+tr.miss td {
+  background: rgb(193 18 31 / 8%);
+}
+
+.miss-label {
+  background: var(--crimson);
+  color: #ffffff;
 }
 
 select,

@@ -133,7 +133,7 @@ function StartDispatch({ running }: Readonly<{ running: boolean }>) {
 
   return (
     <>
-      <form className="start-dispatch" onSubmit={submit}>
+      <form className="start-form" onSubmit={submit}>
         <label>
           Claim agents at once{" "}
           <input

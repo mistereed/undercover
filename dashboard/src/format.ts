@@ -1,4 +1,4 @@
-import type { RunStatus, Status } from "./api";
+import type { EvalSet, Run, RunStatus, Status } from "./api";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -82,4 +82,18 @@ export function dateTime(isoTime: string): string {
 
 export function time(isoTime: string): string {
   return clock.format(new Date(isoTime));
+}
+
+export const EVAL_SET_LABELS: Record<EvalSet, string> = {
+  evaluation: "Evaluation set",
+  held_out: "Held-out set",
+};
+
+export function setLabel(run: Run): string {
+  const set = run.eval_set ? EVAL_SET_LABELS[run.eval_set] : "";
+  return run.tiny ? `${set}, tiny five` : set;
+}
+
+export function percent(share: number): string {
+  return `${String(Math.round(share * 100))}%`;
 }

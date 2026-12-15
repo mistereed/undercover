@@ -123,3 +123,22 @@ it("says when the claim can't be loaded", async () => {
   render(<ClaimPage claimId="CLM-1003" />);
   expect(await screen.findByText("Couldn't load CLM-1003.")).toBeDefined();
 });
+
+it("has no sign-off form on an evaluation's copy", async () => {
+  stubApi({
+    [URL]: claimDetail({
+      evaluation_id: 4,
+      status: "awaiting_sign_off",
+      decision: OVER_LIMIT_DECISION,
+    }),
+    "/api/handlers": HANDLERS,
+  });
+  render(<ClaimPage claimId="CLM-1003" />);
+  expect(await screen.findByText(/This is a copy of a claim in/)).toBeDefined();
+  expect(
+    screen.getByRole("link", { name: "evaluation 4" }).getAttribute("href"),
+  ).toBe("#/evaluations/4");
+  expect(screen.getByText("The agent's decision")).toBeDefined();
+  expect(screen.queryByText("Sign-off needed")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+});

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// The tests share one database, so each changes only its own claims:
+// The tests share one database, so each changes only its own claims or copies:
 // CLM-1024 and CLM-1025 here, CLM-1010 in claim.spec.ts.
 
 test("the queue lists every claim in order", async ({ page }) => {

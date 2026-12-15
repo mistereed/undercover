@@ -101,6 +101,7 @@ export interface SignOffRecord {
 
 export interface ClaimDetail {
   claim_id: string;
+  evaluation_id: number | null;
   status: Status;
   thread_id: string | null;
   sign_off: SignOffRecord | null;
@@ -125,12 +126,16 @@ export interface AgentInstructions {
 
 export type RunStatus = "running" | "finished" | "stopped";
 
+export type EvalSet = "evaluation" | "held_out";
+
 export interface Run {
   run_id: number;
   kind: "dispatch" | "evaluation";
   n: number;
   model: string;
   reasoning_effort: string;
+  eval_set: EvalSet | null;
+  tiny: boolean | null;
   status: RunStatus;
   started_at: string;
   finished_at: string | null;
@@ -165,6 +170,42 @@ export interface DispatchDetail {
   summary: RunSummary;
   model_cost: number;
   seconds: number;
+}
+
+export interface Measures {
+  decision_accuracy: number;
+  accuracy: number;
+  cost_of_mistakes: number;
+  straight_through: number;
+  model_cost_per_claim: number;
+  seconds_per_claim: number;
+  seconds: number;
+}
+
+export interface EvaluationClaim {
+  claim_id: string;
+  source_claim_id: string;
+  customer_name: string;
+  status: Status;
+  decision: string | null;
+  payout: number | null;
+  reason: string | null;
+  handler_decision: string;
+  handler_payout: number;
+  right: boolean;
+  mistake_cost: number;
+  model_cost: number;
+  seconds: number;
+}
+
+export interface EvaluationSummary {
+  run: Run;
+  measures: Measures;
+}
+
+export interface EvaluationDetail extends EvaluationSummary {
+  claims: EvaluationClaim[];
+  model_cost: number;
 }
 
 export async function postJson<T>(url: string, body: unknown): Promise<T> {

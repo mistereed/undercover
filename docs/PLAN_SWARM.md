@@ -220,12 +220,14 @@ The brief was written against the course's reference build. AGENTS.md says to fo
 
 **Why now:** the records and scores are in place from phase 4. This phase is the page.
 
-- [ ] vitest tests for the scoreboard: the measures with their units, newest first, a stopped evaluation shown as stopped, and the start form's choices
-- [ ] vitest tests for an evaluation's page: the misses marked, and each claim linked to its page
-- [ ] A vitest test: a copy's page has no sign-off form
-- [ ] A Playwright test: starting an evaluation of the held-out set's tiny claims with N=5 on the dashboard reaches the stand-in with that set and N
-- [ ] A Playwright test: an evaluation played out through the API appears on the scoreboard with its measures and opens to its claims
-- [ ] `npm run check` is green with `.env` moved out of the way
+- [x] vitest tests for the scoreboard: the measures with their units, newest first, a stopped evaluation shown as stopped, and the start form's choices
+- [x] vitest tests for an evaluation's page: the misses marked, and each claim linked to its page
+- [x] A vitest test: a copy's page has no sign-off form
+- [x] A Playwright test: starting an evaluation of the held-out set's tiny claims with N=5 on the dashboard reaches the stand-in with that set and N
+- [x] A Playwright test: an evaluation played out through the API appears on the scoreboard with its measures and opens to its claims
+- [x] `npm run check` is green with `.env` moved out of the way
+
+*Done.* `npm run check` ran green with `.env` in place, as in phase 3. The vitest tests are in `dashboard/src/Scoreboard.test.tsx`, `EvaluationPage.test.tsx`, `ClaimPage.test.tsx` and `App.test.tsx`, and the Playwright tests in `e2e/scoreboard.spec.ts`. The stand-in needed no change: since phase 3 it records every request with its path and body.
 
 ## Phase 6: A live run, and handover
 

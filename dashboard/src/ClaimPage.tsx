@@ -48,9 +48,22 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
         </dl>
       </section>
 
-      {detail.status === "awaiting_sign_off" && decision && (
-        <SignOff claimId={claim.claim_id} payout={decision.payout} />
+      {detail.evaluation_id !== null && (
+        <section className="panel">
+          <p>
+            This is a copy of a claim in{" "}
+            <a href={`#/evaluations/${String(detail.evaluation_id)}`}>
+              evaluation {detail.evaluation_id}
+            </a>
+            . Nobody signs off a copy, and nothing is paid for real.
+          </p>
+        </section>
       )}
+      {detail.evaluation_id === null &&
+        detail.status === "awaiting_sign_off" &&
+        decision && (
+          <SignOff claimId={claim.claim_id} payout={decision.payout} />
+        )}
       {decision && (
         <DecisionPanel
           decision={decision}
