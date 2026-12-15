@@ -1,6 +1,6 @@
 # Process
 
-`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts three parts: the backend, the agent's service and the dashboard, with the backend on Supabase from `.env`. `npm run seed` seeds Supabase afresh, with every claim waiting.
+`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts three parts: the backend on port 8000, the agent's service on port 8002, which runs dispatches and evaluations, and the dashboard on port 5173, with the backend and the agent on Supabase from `.env`. `npm run seed` seeds Supabase afresh, with every claim waiting and the labelled sets stored.
 
 `npm run check` runs every check:
 
@@ -26,6 +26,8 @@ When asked to implement the plan, as in "Please implement the plan for the pilot
 2. Check every success criterion and fix whatever fails.
 3. Tick off its criteria in `docs/PLAN.md` and update `docs/STATUS.md`.
 4. Commit. The pre-commit hook runs the checks; if it fails, fix the problem and commit again.
+
+A build that changes how claims are worked ends with a live run on Supabase with the real model, checked through the Playwright and Supabase MCP servers: one `npm run seed`, then dispatches started on the dashboard, with the brief saying which. Keep to the runs the brief asks for, as each costs money.
 
 When the last phase is done, run `npm run check` and report the results. Also write a short walkthrough: each phase, the key files it added and the main design choices, with the reason for each.
 

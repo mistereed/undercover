@@ -1,6 +1,6 @@
 # Status
 
-The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`; and durable state from `docs/DURABLE.md`, built to `docs/PLAN_DURABLE.md`. All six phases of durable state are done. A swarm of claim agents and a scoreboard, from `docs/SWARM.md`, is being built to `docs/PLAN_SWARM.md`: phases 1 to 5 (GPT-6 Luna by default, the cost and time of every claim, the dispatcher in place of the queue agent, starting a dispatch from the dashboard, evaluations in the backend and the agent's service, and the Scoreboard page) are done.
+The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`; and durable state from `docs/DURABLE.md`, built to `docs/PLAN_DURABLE.md`. All six phases of durable state are done. A swarm of claim agents and a scoreboard, from `docs/SWARM.md`, is built to `docs/PLAN_SWARM.md`, all six phases: GPT-6 Luna by default, the cost and time of every claim, the dispatcher in place of the queue agent, starting a dispatch from the dashboard, evaluations in the backend and the agent's service, the Scoreboard page, and a live run.
 
 ## What's built
 
@@ -44,20 +44,25 @@ The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the
 
 ## The last runs
 
-On December 13, 2026, on Supabase with DeepSeek V4.1 Flash:
+On December 15, 2026, after one `npm run seed`, on Supabase with GPT-6 Luna at low effort, started on the dashboard through the Playwright MCP server:
 
-- After a reseed, `uv run -m agent --cap 5` worked five claims in about four minutes. CLM-1001 was approved and paid $420. CLM-1008 ($2,240) and CLM-1011 ($1,150) were approved and waited for sign-off. CLM-1018 was referred and CLM-1010 declined. The other 20 claims stayed waiting.
-- Signed off on the dashboard, both held claims showed as decided and paid with the handler and the time. After speeding up the sign-off path, the latest sign-off (CLM-1003, $3,750, by Dana Whitfield) showed as paid 4.7 seconds after the click. Its Langfuse session, `CLM-1003-4e15d256`, has a trace from before the sign-off and one from after it.
-- After a reseed, `uv run -m agent CLM-1001` was stopped with Ctrl-C after seven steps. The next `uv run -m agent CLM-1001` carried on in the same thread, `CLM-1001-2c745d76`, with the attempts still 0. It approved and paid $420 once, with 19 checkpoints in the thread.
-- Supabase showed at most 9 connections for the postgres user during these runs, against a limit of 12.
-
-The pilot's agent on GPT-6 Luna worked all 25 claims on December 4, 2026: 15 approvals, 6 declines and 4 referrals. The decisions haven't been scored against the handlers' decisions in `data/evals/`; that's for later.
+- **A dispatch at N=3, stopped partway.** CLM-1001, CLM-1008 and CLM-1011 took 35 to 41 seconds each. CLM-1001 was approved and paid $420, CLM-1008 ($2,240) and CLM-1011 ($1,150) waited for sign-off, and then every process on port 8002 was killed with `kill -9`, with CLM-1010 and CLM-1018 in progress. `npm run dev` stopped, and the restarted service marked run 1 `stopped`.
+- **A dispatch at N=25.** It carried CLM-1010 and CLM-1018 on in their own threads with their attempts still 0, and started all 22 claims within 5 seconds of each other. It finished in 143 seconds against 2,595 seconds of claim work added up: 21 decided and CLM-1003 ($3,750) waiting for sign-off. Signed off on the dashboard by Dana Whitfield, CLM-1003 was paid 3 seconds later. No claim was decided or paid twice, and the logs show no refusal, server error or wait for a connection.
+- **Where the time goes at N=25.** A claim took 118 seconds on average, against 38 at N=3. The model isn't slower: calls took 1.3 seconds on average against 1.5, and 6 to 14 seconds per claim in both. The rest is round trips to Supabase, 105 ms each from this Mac to us-west-2, through the backend's 4 connections. A claim makes about 59 calls to the backend; the dispatch made about 1,300, each holding a connection for about 0.35 seconds, which keeps the 4 connections busy for about 113 of the 143 seconds. At N=5, the held-out evaluation's claims took 34 seconds each, as at N=3. Fewer round trips per request, or running beside the database on AWS in Week 3, would speed claims up; we kept to 4 connections, as the brief asks.
+- **Connections:** Supabase showed 6 to 10 connections for the postgres user through every run, including the MCP server's own, against a limit of 12.
+- **The evaluation set at N=25** (evaluation 3) finished in 2 min 31 s: decision accuracy 88%, accuracy 84%, cost of mistakes $426.00, straight through 80%, $0.0011 of model cost per claim ($0.0265 in all). Its four misses: CLM-1002 referred where the handler approved $580; CLM-1019 ($210) and CLM-1025 ($71) approved where the handler referred; and CLM-1021 approved at $730 against $825. Its three held approvals counted as finished, with no checkpoints left.
+- **The held-out set's tiny five at N=5** (evaluation 4) finished in 43 seconds, all five right, straight through 80%, $0.0053 in all.
+- The queue's counts were the same before and after both evaluations: 23 decided and 2 waiting for sign-off.
+- **Langfuse:** Langfuse Cloud retired its traces API on November 16, 2026, so we find a run with the observations API: `api.observations.get_many(type="GENERATION", filter=…)` with a filter on the tag `run-2` found the dispatch's 140 model calls in 22 sessions, one for each of its claims.
 
 ## Known limits
 
 - A handler can only sign off; rejecting a held payout comes later.
 - There's no way yet for a handler to decide a claim left for them.
 - The first sign-off after the agent's service starts takes a little longer while its connections open.
+- At N=25, claims take about three times as long as at N=3, waiting on round trips to Supabase through the backend's 4 connections (see the last runs).
+- Work killed with `kill -9` isn't counted in a claim's time: a stretch of work is recorded when it ends.
+- When `npm run dev` stops because one part died, uvicorn's reloader for the backend can hang on port 8000 after the two SIGTERMs `concurrently` sends. Stop it with `kill -9 $(lsof -ti tcp:8000)` before starting again.
 
 ## The API
 

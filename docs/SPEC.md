@@ -17,19 +17,24 @@ We want an AI agent, the UnderCover Agent, to work the queue the way a handler d
 
 Our goal is to handle claims straight through, as accurately as our handlers do.
 
-The agent works the whole queue in one run, choosing the order itself, and finishes with a short summary for the handlers. A run can be capped at a number of claims, with the rest left waiting, and the agent can also work one named claim. It plans its work as a to-do list and keeps it up to date, and it hands each claim to a fresh helper that works that one claim from a clean start and reports back in a line.
+A handler starts a dispatch from the queue page, choosing N, the number of claim agents at once, from 1 to 25. A dispatcher with no model of its own works every claim in progress and every waiting claim, oldest submitted first, with up to N claim agents at once, each working one claim in its own thread. Only one dispatch or evaluation runs at a time. When it finishes, it sums up from our records how many claims were approved, declined and referred, each payout waiting for a sign-off, and each claim left for a handler or still in progress. A handler can also work one named claim from the command line.
 
-Problems are put right automatically. One bad claim never stops a run or leaves a claim stuck in progress. A claim that fails before it is decided goes back in the queue to be tried again, and a claim that fails twice is left for a handler. No claim is ever decided or paid twice. Before it finishes, the agent checks that it hasn't missed a waiting claim within its cap.
+Problems are put right without stopping the dispatch. A rate limit or a timeout is waited out and the claim carries on as the same attempt; if they keep coming, the claim stays in progress for the next dispatch. A claim that fails before it is decided goes back in the queue and is tried once more, and a claim that fails twice is left for a handler. No claim is ever decided or paid twice.
 
-When the agent approves a payout that needs a handler's sign-off, it waits for one, keeping everything it has worked out. As soon as a handler signs off, the agent picks the claim up where it stopped and pays it; if the agent isn't running then, it does so the next time it runs. If the agent is stopped partway through a claim, by a crash, a restart or Ctrl-C, it carries on with that claim from where it got to the next time it runs, and that doesn't count as a new attempt. A queue run that was stopped is finished by the next run.
+When the agent approves a payout that needs a handler's sign-off, it waits for one, keeping everything it has worked out. As soon as a handler signs off, the agent picks the claim up where it stopped and pays it; if the agent's service isn't running then, the next dispatch does so. If the agent is stopped partway through a claim, by a crash, a restart or Ctrl-C, the next dispatch carries on with that claim from where it got to, and that doesn't count as a new attempt. A dispatch that was stopped shows as stopped.
+
+We record the tokens and cost of every model call and the time the agent spends on each claim, leaving out any wait for a sign-off, with the dispatch or evaluation they happened in.
+
+To check the agent, a handler runs an evaluation on one of our two labelled sets, whole or just its five `tiny` claims: the queue's 25 claims, or the 25 held-out claims. It works copies of the claims through the same dispatcher and claim agent, and leaves the queue as it was. Nobody signs a copy off, and its saved progress is cleared once its work ends. The scores come from our records with the measures from our team's labs; a claim the agent didn't decide counts as a referral.
 
 ## What the team needs to see
 
 - The queue, with where each claim stands: waiting, in progress, waiting for sign-off, decided or left for a handler.
-- On the queue page, the to-do list for the current run, with each item to do, in progress, done or left for a handler, and the summary once the run is finished.
+- On the queue page, the latest dispatch: each of its claims and where it stands, its model cost and time, and its summary once it has finished.
+- A Scoreboard page listing the evaluations, newest first, with decision accuracy, accuracy, the cost of mistakes, the straight-through rate, model cost and time per claim and the time for the whole run. Each evaluation opens to its claims, with the handler's decision and payout beside the agent's and the misses marked.
 - Each claim in full, with the agent's decision and its reasons.
 - What the agent is doing on a claim while it works, step by step, including the sections of the wording and the manual it read.
-- The agent's instructions for running the queue and for working a claim, read only.
+- The agent's instructions for working a claim, read only.
 
 ## Rules
 
@@ -40,7 +45,7 @@ When the agent approves a payout that needs a handler's sign-off, it waits for o
 
 ## Our records
 
-Everything is in `data/`, described in `data/README.md`: the claims queue, the policies, the customers, the plans, the handlers, the policy wording and the claims manual. The held-out claims in `data/evals/` are for checking the agent later and stay out of the queue.
+Everything is in `data/`, described in `data/README.md`: the claims queue, the policies, the customers, the plans, the handlers, the policy wording and the claims manual. The held-out claims in `data/evals/` are for checking the agent and stay out of the queue; an evaluation works copies of them.
 
 ## Not for now
 

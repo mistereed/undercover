@@ -235,21 +235,25 @@ The brief was written against the course's reference build. AGENTS.md says to fo
 
 **Why:** the tests run on SQLite and stub models. This is the first time 25 claim agents share one service, its 4 connections and the backend.
 
-- [ ] After one `npm run seed`, with `npm run dev` running, a dispatch at N=3 started on the dashboard through the Playwright MCP server is stopped partway with `kill -9` on every process listening on port 8002 (`lsof -ti tcp:8002`). `npm run dev` stops, and is started again.
-- [ ] A dispatch at N=25 then carries on the claims left in progress as the same attempts, and works the rest with 25 at once, as their start times show. It takes well under the sum of its claims' times.
-- [ ] Claims worked from the start take about as long at N=25 as at N=3. If they're slower, the report says where the time goes, still at 4 connections.
-- [ ] Claims held for sign-off wait. A sign-off on the dashboard still shows as paid within five seconds.
-- [ ] No claim fails for want of a database connection. During the dispatch, `SELECT count(*) FROM pg_stat_activity WHERE usename = 'postgres'` through the Supabase MCP server never shows more than 12.
-- [ ] An evaluation of the evaluation set at N=25, and one of the held-out set's tiny claims at N=5, appear on the scoreboard with every measure. The queue page's counts are the same before and after them.
-- [ ] Through Langfuse's API, the claims of the N=25 dispatch are found together by its tag.
-- [ ] No claim was decided or paid twice.
-- [ ] Updates to the documents:
+- [x] After one `npm run seed`, with `npm run dev` running, a dispatch at N=3 started on the dashboard through the Playwright MCP server is stopped partway with `kill -9` on every process listening on port 8002 (`lsof -ti tcp:8002`). `npm run dev` stops, and is started again.
+- [x] A dispatch at N=25 then carries on the claims left in progress as the same attempts, and works the rest with 25 at once, as their start times show. It takes well under the sum of its claims' times.
+- [x] Claims worked from the start take about as long at N=25 as at N=3. If they're slower, the report says where the time goes, still at 4 connections. *They're slower: 118 seconds on average against 38. The model isn't (1.3 seconds a call against 1.5); the time goes to Supabase round trips through the backend's 4 connections, as `docs/STATUS.md` sets out.*
+- [x] Claims held for sign-off wait. A sign-off on the dashboard still shows as paid within five seconds.
+- [x] No claim fails for want of a database connection. During the dispatch, `SELECT count(*) FROM pg_stat_activity WHERE usename = 'postgres'` through the Supabase MCP server never shows more than 12.
+- [x] An evaluation of the evaluation set at N=25, and one of the held-out set's tiny claims at N=5, appear on the scoreboard with every measure. The queue page's counts are the same before and after them.
+- [x] Through Langfuse's API, the claims of the N=25 dispatch are found together by its tag.
+- [x] No claim was decided or paid twice.
+- [x] Updates to the documents:
   - `docs/SPEC.md`: its sections on working the queue and on what the team needs to see, with its Rules unchanged
   - `docs/TECH_STACK.md`: the dispatcher, the harness function, the service's runs, cost and time, evaluations and scoring, and the default model
   - `docs/PROCESS.md`: what `npm run dev` runs, and these live runs in place of a five-claim cap
   - `docs/CODE_STANDARDS.md`: the agent's five parts and the two rules above
   - `docs/STATUS.md`: the product as it now is, with every command
-- [ ] `npm run check` is green, and the walkthrough of each phase, its key files and its main design choices is in the final report
+- [x] `npm run check` is green, and the walkthrough of each phase, its key files and its main design choices is in the final report
+
+*Done.* The figures from each run are in `docs/STATUS.md` under "The last runs". Two things the runs turned up, neither in our code:
+- After the `kill -9`, uvicorn's reloader for the backend hung on port 8000: `concurrently` sent it SIGTERM twice, and its second signal handler waited on a lock the first one held. It took a `kill -9` of its own. STATUS lists it under known limits.
+- Langfuse Cloud's traces API now answers 410, so the run's tag is looked up through the observations API.
 
 ## Things to watch
 
