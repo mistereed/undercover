@@ -2,7 +2,9 @@
 
 `work_claim` is the one function the dispatcher calls. It carries a claim in progress
 on from its thread's last step, or starts a waiting claim in a new thread, and each
-claim graph runs in a context of its own, apart from the dispatcher's graph.
+claim graph runs in a context of its own, apart from the dispatcher's graph. For an
+evaluation's copy, an approval held for sign-off counts as finished: nobody signs a
+copy off, so once its work ends, its thread's saved progress is cleared.
 """
 
 import contextvars
@@ -12,7 +14,7 @@ from uuid import uuid4
 
 from langchain_core.language_models import BaseChatModel
 
-from agent import main, tools
+from agent import graph, main, tools
 from agent.graph import WAIT_AND_CARRY_ON
 
 REASON_LENGTH = 300
@@ -110,14 +112,27 @@ def start_one(
     )
 
 
+def clear_progress(claim_id: str) -> None:
+    """Delete the saved progress of a copy's thread, so nothing of it is left to
+    carry on."""
+    thread_id = get_claim(claim_id)["thread_id"]
+    if thread_id is not None:
+        graph.checkpointer().delete_thread(thread_id)
+
+
 def work_claim(
     claim_id: str, run_id: int | None, llm: BaseChatModel | None = None
 ) -> str:
     """Work one claim in a run, or in none: carry it on if it's in progress, start it
-    if it's waiting, and sum it up in one line."""
-    status = get_claim(claim_id)["status"]
-    if status == "in_progress":
-        return carry_on_one(claim_id, llm, run_id=run_id)
-    if status == "waiting":
-        return start_one(claim_id, llm, run_id=run_id)
-    return f"{claim_id}  skipped, already {status}"
+    if it's waiting, and sum it up in one line. A rate limit or a timeout passes up
+    to the dispatcher, with the claim's progress kept for it to carry on."""
+    claim = get_claim(claim_id)
+    if claim["status"] == "in_progress":
+        result = carry_on_one(claim_id, llm, run_id=run_id)
+    elif claim["status"] == "waiting":
+        result = start_one(claim_id, llm, run_id=run_id)
+    else:
+        return f"{claim_id}  skipped, already {claim['status']}"
+    if claim["evaluation_id"] is not None:
+        clear_progress(claim_id)
+    return result

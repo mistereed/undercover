@@ -1,5 +1,6 @@
 """The dispatcher: works the claims with up to N claim agents at once, in the style of
-labs/week2day4.ipynb. A LangGraph graph with no model and no checkpointer:
+labs/week2day4.ipynb, for a dispatch of the queue or an evaluation of a labelled set's
+copies. A LangGraph graph with no model and no checkpointer:
 
 START → list_claims ──a Send for each claim──→ work_claim, up to N at once
       → finish_run → END
@@ -32,9 +33,12 @@ class Task(TypedDict):
 
 
 class Dispatch(TypedDict):
-    """What the dispatcher keeps for one dispatch."""
+    """What the dispatcher keeps for one dispatch or evaluation. An evaluation names
+    its labelled set, and whether it's the tiny five; a dispatch has no set."""
 
     n: int
+    eval_set: str | None
+    tiny: bool
     run_id: int
     claims: list[str]
     results: Annotated[list[str], operator.add]
@@ -87,20 +91,25 @@ def build_dispatcher(
     default) and the claims the service is resuming."""
 
     def list_claims(state: Dispatch) -> dict[str, Any]:
-        """Choose the claims to work and record the dispatch in the backend."""
-        claim_ids = claims_to_work(resuming)
+        """Record the run in the backend with the claims it works: for a dispatch,
+        the claims to work in the queue; for an evaluation, the copies the backend
+        makes of the set."""
+        run = {
+            "n": state["n"],
+            "model": main.model_name(),
+            "reasoning_effort": main.reasoning_effort(),
+        }
+        if state["eval_set"] is None:
+            path = "/api/runs/dispatches"
+            run["claim_ids"] = claims_to_work(resuming)
+        else:
+            path = "/api/runs/evaluations"
+            run.update(eval_set=state["eval_set"], tiny=state["tiny"])
         with tools.backend() as client:
-            response = client.post(
-                "/api/runs/dispatches",
-                json={
-                    "n": state["n"],
-                    "model": main.model_name(),
-                    "reasoning_effort": main.reasoning_effort(),
-                    "claim_ids": claim_ids,
-                },
-            )
+            response = client.post(path, json=run)
         response.raise_for_status()
-        return {"run_id": response.json()["run_id"], "claims": claim_ids}
+        opened = response.json()
+        return {"run_id": opened["run_id"], "claims": opened["claim_ids"]}
 
     def work_claim(state: Task) -> dict[str, Any]:
         """Work one claim through the harness; a claim put back in the queue after an
@@ -141,5 +150,18 @@ def dispatch(
     """Work every claim in progress and every waiting claim with up to n claim agents
     at once, and return a line on each."""
     dispatcher = build_dispatcher(claim_model, resuming)
-    result = dispatcher.invoke({"n": n, "results": []}, {"max_concurrency": n})
-    return result["results"]
+    start = {"n": n, "eval_set": None, "tiny": False, "results": []}
+    return dispatcher.invoke(start, {"max_concurrency": n})["results"]
+
+
+def evaluate(
+    eval_set: str,
+    tiny: bool,
+    n: int,
+    claim_model: ClaimModel = lambda _: None,
+) -> list[str]:
+    """Work copies of a labelled set's claims, or of its tiny five, with up to n claim
+    agents at once, and return a line on each. The backend scores them."""
+    dispatcher = build_dispatcher(claim_model, ())
+    start = {"n": n, "eval_set": eval_set, "tiny": tiny, "results": []}
+    return dispatcher.invoke(start, {"max_concurrency": n})["results"]

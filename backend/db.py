@@ -80,6 +80,8 @@ claims = Table(
     Column("thread_id", Text),
     Column("signed_off_by", Text, ForeignKey("handlers.handler_id")),
     Column("signed_off_at", Text),
+    Column("source_claim_id", Text),
+    Column("evaluation_id", Integer, ForeignKey("runs.run_id")),
 )
 
 steps = Table(
@@ -110,6 +112,8 @@ runs = Table(
     Column("n", Integer, nullable=False),
     Column("model", Text, nullable=False),
     Column("reasoning_effort", Text, nullable=False),
+    Column("eval_set", Text),
+    Column("tiny", Boolean),
     Column("status", Text, nullable=False),
     Column("started_at", Text, nullable=False),
     Column("finished_at", Text),
@@ -123,6 +127,25 @@ run_claims = Table(
     Column("position", Integer, nullable=False),
 )
 
+labelled_claims = Table(
+    "labelled_claims",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("eval_set", Text, nullable=False),
+    Column("position", Integer, nullable=False),
+    Column("tiny", Boolean, nullable=False),
+    Column("record", Text, nullable=False),
+)
+
+handler_decisions = Table(
+    "handler_decisions",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("decision", Text, nullable=False),
+    Column("payout", Float, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("record", Text, nullable=False),
+)
 
 model_calls = Table(
     "model_calls",

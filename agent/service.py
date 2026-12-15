@@ -1,9 +1,9 @@
-"""The agent's service: it starts dispatches for the backend, one run at a time, and
-picks a claim back up after a handler's sign-off.
+"""The agent's service: it starts dispatches and evaluations for the backend, one run
+at a time, and picks a claim back up after a handler's sign-off.
 
 `npm run dev` starts it on port 8002 with the environment from `.env`. When it starts,
-any dispatch a stop left running is marked as stopped; the next dispatch carries on
-its claims.
+any dispatch or evaluation a stop left running is marked as stopped; the next
+dispatch carries on the queue's claims, and never an evaluation's copies.
 """
 
 import os
@@ -12,6 +12,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Literal
 
 import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException
@@ -71,10 +72,27 @@ class Started(BaseModel):
     n: int
 
 
+class NewEvaluation(BaseModel):
+    eval_set: Literal["evaluation", "held_out"]
+    tiny: bool
+    n: int = Field(ge=1, le=MOST_AT_ONCE)
+
+
 def run_dispatch(n: int) -> None:
     """Work the claims with up to n claim agents at once, then let another run start."""
     try:
         for line in dispatcher.dispatch(n, claim_model, resuming):
+            print(line, flush=True)
+    finally:
+        running.release()
+        main.flush_traces()
+
+
+def run_evaluation(new: NewEvaluation) -> None:
+    """Work an evaluation's copies with up to N claim agents at once, then let
+    another run start."""
+    try:
+        for line in dispatcher.evaluate(new.eval_set, new.tiny, new.n, claim_model):
             print(line, flush=True)
     finally:
         running.release()
@@ -109,6 +127,16 @@ def start_dispatch(new: NewDispatch, background: BackgroundTasks) -> Started:
         raise HTTPException(409, BUSY)
     background.add_task(run_dispatch, new.n)
     return Started(n=new.n)
+
+
+@app.post("/evaluations", operation_id="start_evaluation", status_code=202)
+def start_evaluation(new: NewEvaluation, background: BackgroundTasks) -> NewEvaluation:
+    """Start an evaluation of a labelled set with up to N claim agents at once, unless
+    a run is going."""
+    if not running.acquire(blocking=False):
+        raise HTTPException(409, BUSY)
+    background.add_task(run_evaluation, new)
+    return new
 
 
 @app.post("/claims/{claim_id}/resume", operation_id="resume_claim", status_code=202)

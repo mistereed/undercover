@@ -11,14 +11,16 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, RowMapping, func, insert, select, update
 
-from backend import agent_service, db
+from backend import agent_service, db, scoring
 from backend.payout import Benefit, Line, Payout, work_out_payout
 from backend.records import DOCUMENTS, PAYOUT_LIMIT, policy_wording, sections
+from backend.scoring import Measures
 from backend.seed import seed_if_missing
 
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 TRIES = 2
 MOST_AT_ONCE = 25
+EvalSet = Literal["evaluation", "held_out"]
 
 
 @asynccontextmanager
@@ -71,6 +73,7 @@ class SignOffRecord(BaseModel):
 
 class ClaimDetail(BaseModel):
     claim_id: str
+    evaluation_id: int | None
     status: str
     thread_id: str | None
     sign_off: SignOffRecord | None
@@ -121,6 +124,26 @@ class Started(BaseModel):
     n: int
 
 
+class NewEvaluation(BaseModel):
+    n: int = Field(ge=1, le=MOST_AT_ONCE)
+    model: str = Field(min_length=1)
+    reasoning_effort: str = Field(min_length=1)
+    eval_set: EvalSet
+    tiny: bool
+
+
+class NewEvaluationStart(BaseModel):
+    eval_set: EvalSet
+    tiny: bool
+    n: int = Field(ge=1, le=MOST_AT_ONCE)
+
+
+class StartedEvaluation(BaseModel):
+    eval_set: EvalSet
+    tiny: bool
+    n: int
+
+
 class StopBefore(BaseModel):
     started_before: str = Field(min_length=1)
 
@@ -131,6 +154,8 @@ class Run(BaseModel):
     n: int
     model: str
     reasoning_effort: str
+    eval_set: str | None
+    tiny: bool | None
     status: str
     started_at: str
     finished_at: str | None
@@ -165,6 +190,32 @@ class DispatchDetail(BaseModel):
     summary: RunSummary
     model_cost: float
     seconds: float
+
+
+class EvaluationClaim(BaseModel):
+    claim_id: str
+    source_claim_id: str
+    customer_name: str
+    status: str
+    decision: str | None
+    payout: float | None
+    reason: str | None
+    handler_decision: str
+    handler_payout: float
+    right: bool
+    mistake_cost: float
+    model_cost: float
+    seconds: float
+
+
+class EvaluationSummary(BaseModel):
+    run: Run
+    measures: Measures
+
+
+class EvaluationDetail(EvaluationSummary):
+    claims: list[EvaluationClaim]
+    model_cost: float
 
 
 class Release(BaseModel):
@@ -226,6 +277,7 @@ QUEUE_QUERY = (
         db.claims.c.payout,
     )
     .select_from(db.claims.join(db.customers))
+    .where(db.claims.c.evaluation_id.is_(None))
     .order_by(db.claims.c.position)
 )
 
@@ -314,6 +366,7 @@ def claim_detail(conn: Connection, claim_id: str) -> ClaimDetail:
         )
     return ClaimDetail(
         claim_id=claim_id,
+        evaluation_id=row["evaluation_id"],
         status=row["status"],
         thread_id=row["thread_id"],
         sign_off=sign_off,
@@ -346,7 +399,7 @@ def health() -> dict[str, str]:
 
 @app.get("/api/claims", operation_id="list_claims")
 def list_claims(conn: Reader) -> list[ClaimSummary]:
-    """List every claim in queue order, with where it stands."""
+    """List every claim in the queue in order, with where it stands, and no copies."""
     return [ClaimSummary(**r) for r in conn.execute(QUEUE_QUERY).mappings()]
 
 
@@ -435,29 +488,25 @@ def find_run(conn: Connection, run_id: int) -> Run:
     return Run(**row, claim_ids=list(claim_ids))
 
 
-def open_run(conn: Connection, kind: str, new: NewDispatch) -> int:
-    """Record a new run as running, with the claims it works, and return its id."""
-    run_id = conn.execute(
+def open_run(conn: Connection, **values: Any) -> int:
+    """Record a new run as running and return its id."""
+    return conn.execute(
         insert(db.runs)
-        .values(
-            kind=kind,
-            n=new.n,
-            model=new.model,
-            reasoning_effort=new.reasoning_effort,
-            status="running",
-            started_at=db.now(),
-        )
+        .values(status="running", started_at=db.now(), **values)
         .returning(db.runs.c.run_id)
     ).scalar_one()
-    if new.claim_ids:
+
+
+def add_run_claims(conn: Connection, run_id: int, claim_ids: list[str]) -> None:
+    """Record the claims a run works, in the order it listed them."""
+    if claim_ids:
         conn.execute(
             insert(db.run_claims),
             [
                 {"run_id": run_id, "claim_id": claim_id, "position": position}
-                for position, claim_id in enumerate(new.claim_ids)
+                for position, claim_id in enumerate(claim_ids)
             ],
         )
-    return run_id
 
 
 @app.post("/api/runs/dispatches", operation_id="open_dispatch")
@@ -465,7 +514,51 @@ def open_dispatch(new: NewDispatch, conn: Conn) -> Run:
     """Record a dispatch as it starts, with its N, model and the claims it works."""
     for claim_id in new.claim_ids:
         find_claim(conn, claim_id)
-    return find_run(conn, open_run(conn, "dispatch", new))
+    run_id = open_run(conn, kind="dispatch", **new.model_dump(exclude={"claim_ids"}))
+    add_run_claims(conn, run_id, new.claim_ids)
+    return find_run(conn, run_id)
+
+
+def make_copies(conn: Connection, run_id: int, eval_set: str, tiny: bool) -> list[str]:
+    """Copy a labelled set's claims, or its tiny five, into the claims table for one
+    evaluation, waiting, each with a new id written into its record too."""
+    query = (
+        select(db.labelled_claims)
+        .where(db.labelled_claims.c.eval_set == eval_set)
+        .order_by(db.labelled_claims.c.position)
+    )
+    if tiny:
+        query = query.where(db.labelled_claims.c.tiny)
+    copies = []
+    for row in conn.execute(query).mappings():
+        record = json.loads(row["record"])
+        record["claim_id"] = f"{row['claim_id']}-E{run_id}"
+        copies.append(
+            {
+                "claim_id": record["claim_id"],
+                "position": row["position"],
+                "policy_id": record["policy_id"],
+                "customer_id": record["customer_id"],
+                "claim_type": record["claim_type"],
+                "submitted_on": record["submitted_on"],
+                "amount_claimed": record["amount_claimed"],
+                "record": json.dumps(record),
+                "status": "waiting",
+                "attempts": 0,
+                "source_claim_id": row["claim_id"],
+                "evaluation_id": run_id,
+            }
+        )
+    conn.execute(insert(db.claims), copies)
+    return [c["claim_id"] for c in copies]
+
+
+@app.post("/api/runs/evaluations", operation_id="open_evaluation")
+def open_evaluation(new: NewEvaluation, conn: Conn) -> Run:
+    """Record an evaluation as it starts and make the copies of the claims it works."""
+    run_id = open_run(conn, kind="evaluation", **new.model_dump())
+    add_run_claims(conn, run_id, make_copies(conn, run_id, new.eval_set, new.tiny))
+    return find_run(conn, run_id)
 
 
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
@@ -548,6 +641,128 @@ def stop_running_runs(before: StopBefore, conn: Conn) -> list[int]:
 def start_dispatch(start: NewDispatchStart) -> Started:
     """Start a dispatch of up to N claim agents at once through the agent's service."""
     return Started(**agent_service.start_dispatch(start.n))
+
+
+@app.post("/api/evaluations", operation_id="start_evaluation", status_code=202)
+def start_evaluation(start: NewEvaluationStart) -> StartedEvaluation:
+    """Start an evaluation of a labelled set, or its tiny five, through the service."""
+    return StartedEvaluation(
+        **agent_service.start_evaluation(start.eval_set, start.tiny, start.n)
+    )
+
+
+def totals_by_claim(
+    conn: Connection, column: Any, run_ids: list[int]
+) -> dict[str, float]:
+    """Sum a column of the cost or time records for each claim in some runs."""
+    table = column.table
+    query = (
+        select(table.c.claim_id, func.sum(column))
+        .where(table.c.run_id.in_(run_ids))
+        .group_by(table.c.claim_id)
+    )
+    return {claim_id: total for claim_id, total in conn.execute(query).all()}
+
+
+def evaluation_claims(
+    conn: Connection, run_ids: list[int]
+) -> dict[int, list[EvaluationClaim]]:
+    """Return each evaluation's claims in order, with the agent's answer beside the
+    handler's, the scores, and the model cost and time of each."""
+    costs = totals_by_claim(conn, db.model_calls.c.cost, run_ids)
+    seconds = totals_by_claim(conn, db.claim_work.c.seconds, run_ids)
+    query = (
+        select(
+            db.run_claims.c.run_id,
+            db.claims.c.claim_id,
+            db.claims.c.source_claim_id,
+            db.customers.c.name.label("customer_name"),
+            db.claims.c.status,
+            db.claims.c.decision,
+            db.claims.c.payout,
+            db.claims.c.reason,
+            db.handler_decisions.c.decision.label("handler_decision"),
+            db.handler_decisions.c.payout.label("handler_payout"),
+        )
+        .select_from(
+            db.run_claims.join(db.claims)
+            .join(db.customers)
+            .join(
+                db.handler_decisions,
+                db.handler_decisions.c.claim_id == db.claims.c.source_claim_id,
+            )
+        )
+        .where(db.run_claims.c.run_id.in_(run_ids))
+        .order_by(db.run_claims.c.run_id, db.run_claims.c.position)
+    )
+    claims: dict[int, list[EvaluationClaim]] = {run_id: [] for run_id in run_ids}
+    for row in conn.execute(query).mappings():
+        agent = scoring.agent_answer(row["decision"], row["payout"])
+        handler = scoring.Answer(row["handler_decision"], row["handler_payout"])
+        claims[row["run_id"]].append(
+            EvaluationClaim(
+                **{k: v for k, v in row.items() if k != "run_id"},
+                right=scoring.is_right(agent, handler),
+                mistake_cost=scoring.mistake_cost(agent, handler),
+                model_cost=costs.get(row["claim_id"], 0.0),
+                seconds=seconds.get(row["claim_id"], 0.0),
+            )
+        )
+    return claims
+
+
+def evaluation_measures(run: Run, claims: list[EvaluationClaim]) -> Measures:
+    """Score an evaluation from its claims."""
+    return scoring.measures(
+        [
+            scoring.Scored(
+                agent=scoring.agent_answer(c.decision, c.payout),
+                handler=scoring.Answer(c.handler_decision, c.handler_payout),
+                model_cost=c.model_cost,
+                seconds=c.seconds,
+            )
+            for c in claims
+        ],
+        run_seconds(run),
+    )
+
+
+@app.get("/api/evaluations", operation_id="list_evaluations")
+def list_evaluations(conn: Reader) -> list[EvaluationSummary]:
+    """List the evaluations, newest first, each with its measures."""
+    rows = (
+        conn.execute(
+            select(db.runs)
+            .where(db.runs.c.kind == "evaluation")
+            .order_by(db.runs.c.run_id.desc())
+        )
+        .mappings()
+        .all()
+    )
+    claims = evaluation_claims(conn, [r["run_id"] for r in rows])
+    summaries = []
+    for row in rows:
+        run_claims_ = claims[row["run_id"]]
+        run = Run(**row, claim_ids=[c.claim_id for c in run_claims_])
+        summaries.append(
+            EvaluationSummary(run=run, measures=evaluation_measures(run, run_claims_))
+        )
+    return summaries
+
+
+@app.get("/api/evaluations/{run_id}", operation_id="get_evaluation")
+def get_evaluation(run_id: int, conn: Reader) -> EvaluationDetail:
+    """Get one evaluation: its claims beside the handlers' decisions, and its scores."""
+    run = find_run(conn, run_id)
+    if run.kind != "evaluation":
+        raise HTTPException(404, f"No evaluation {run_id}")
+    claims = evaluation_claims(conn, [run_id])[run_id]
+    return EvaluationDetail(
+        run=run,
+        claims=claims,
+        measures=evaluation_measures(run, claims),
+        model_cost=model_cost(conn, run_id),
+    )
 
 
 @app.get("/api/dispatches/latest", operation_id="get_latest_dispatch")
@@ -734,6 +949,10 @@ def sign_off_claim(
 ) -> ClaimDetail:
     """Sign off a payout as a handler, so the agent can pay it."""
     row = find_claim(conn, claim_id)
+    if row["evaluation_id"] is not None:
+        raise HTTPException(
+            409, f"{claim_id} is a copy in evaluation {row['evaluation_id']}"
+        )
     require_status(row, "awaiting_sign_off")
     handler = (
         conn.execute(

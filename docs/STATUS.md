@@ -1,10 +1,10 @@
 # Status
 
-The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`; and durable state from `docs/DURABLE.md`, built to `docs/PLAN_DURABLE.md`. All six phases of durable state are done. A swarm of claim agents and a scoreboard, from `docs/SWARM.md`, is being built to `docs/PLAN_SWARM.md`: phases 1 to 3 (GPT-6 Luna by default, the cost and time of every claim, the dispatcher in place of the queue agent, and starting a dispatch from the dashboard) are done.
+The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the agent's harness from `docs/HARNESS.md`, built to `docs/PLAN_HARNESS.md`; and durable state from `docs/DURABLE.md`, built to `docs/PLAN_DURABLE.md`. All six phases of durable state are done. A swarm of claim agents and a scoreboard, from `docs/SWARM.md`, is being built to `docs/PLAN_SWARM.md`: phases 1 to 4 (GPT-6 Luna by default, the cost and time of every claim, the dispatcher in place of the queue agent, starting a dispatch from the dashboard, and evaluations in the backend and the agent's service) are done.
 
 ## What's built
 
-- `backend/`: FastAPI with SQLAlchemy Core. When `DATABASE_URL` is set (`npm run dev` and `npm run seed` pass `.env`), it runs on Supabase's Postgres in the `undercover` schema, with at most 4 connections. Without it, it uses SQLite (`backend/undercover.db`, or the path in `UNDERCOVER_DB`), as the tests do. It holds the claims queue, policies, customers and handlers from `data/`, and serves the policy wording, the numbered sections of the wording and the claims manual, and the claim agent's instructions (`backend/instructions/claim.md`). It keeps each dispatch: its N, model and reasoning effort, its claims, and whether it is running, finished or stopped. Its summary, model cost and time are worked out from the records when asked. It never reads `data/evals/` and leaves out `data/security/`.
+- `backend/`: FastAPI with SQLAlchemy Core. When `DATABASE_URL` is set (`npm run dev` and `npm run seed` pass `.env`), it runs on Supabase's Postgres in the `undercover` schema, with at most 4 connections. Without it, it uses SQLite (`backend/undercover.db`, or the path in `UNDERCOVER_DB`), as the tests do. It holds the claims queue, policies, customers and handlers from `data/`, and serves the policy wording, the numbered sections of the wording and the claims manual, and the claim agent's instructions (`backend/instructions/claim.md`). It keeps each dispatch: its N, model and reasoning effort, its claims, and whether it is running, finished or stopped. Its summary, model cost and time are worked out from the records when asked. Seeding also stores both labelled sets from `data/evals/` (the queue's 25 claims and the 25 held-out claims, each with its five `tiny`) in `labelled_claims`, and the handlers' decisions in `handler_decisions`; no claim operation reads them. An evaluation works copies of a set's claims, such as `CLM-1007-E4`, made by `open_evaluation`: the queue leaves them out, `sign_off_claim` refuses them (409), and `get_claim` shows their `evaluation_id`. `backend/scoring.py` scores each evaluation from the records with the lab's measures, a claim the agent didn't decide counting as a referral. It leaves out `data/security/`.
 - The payout rules are in `backend/payout.py`, behind `work_out_payout`. It takes the benefit, the lines of the claim and what others have paid, and returns the payout with each step of the calculation. The approval limit comes from `data/company.json`.
 - The sign-off rule is in the backend: `pay_claim` refuses any amount over the $1,000 limit until a handler has signed off.
   - `start_claim` saves the agent's thread id on the claim. A claim goes `waiting` → `in_progress` → `awaiting_sign_off` or `decided`.
@@ -22,10 +22,10 @@ The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the
   - It fetches the instructions from the backend at the start of each claim and posts each step as it works.
   - With the Langfuse keys in `.env`, each claim is traced in a Langfuse session named by its thread, such as `CLM-1003-4e15d256`, including the work after a sign-off, and tagged with its run, such as `run-7`.
   - The agent reads `.env` only when started from the command line.
-- `agent/harness.py`: `work_claim(claim_id, run_id)` carries a claim in progress on from its last saved step, or starts a waiting claim in a new thread, each claim graph in a context of its own. A claim whose agent fails with an error, or stops without a decision, is released as before; a rate limit or a timeout is left to the dispatcher.
-- `agent/dispatcher.py`: the dispatcher, a LangGraph graph with no model, in the style of `labs/week2day4.ipynb`. `list_claims` lists every claim in progress, then every waiting claim, oldest submitted first, leaving out any the service is resuming, and records the dispatch with `open_dispatch`. One `Send` per claim runs `work_claim` with up to N at once (`max_concurrency`). A rate limit or timeout waits and carries the claim on as the same attempt, up to three tries; after that the claim stays in progress for the next dispatch. A claim put back in the queue after an error is tried once more. `finish_run` marks the dispatch finished once every claim agent has finished.
+- `agent/harness.py`: `work_claim(claim_id, run_id)` carries a claim in progress on from its last saved step, or starts a waiting claim in a new thread, each claim graph in a context of its own. A claim whose agent fails with an error, or stops without a decision, is released as before; a rate limit or a timeout is left to the dispatcher. Once the work on an evaluation's copy ends, its thread's saved progress is deleted, so an approval held for sign-off counts as finished.
+- `agent/dispatcher.py`: the dispatcher, for a dispatch (`dispatch`) or an evaluation of a labelled set's copies (`evaluate`), a LangGraph graph with no model, in the style of `labs/week2day4.ipynb`. `list_claims` lists every claim in progress, then every waiting claim, oldest submitted first, leaving out any the service is resuming, and records the dispatch with `open_dispatch`. One `Send` per claim runs `work_claim` with up to N at once (`max_concurrency`). A rate limit or timeout waits and carries the claim on as the same attempt, up to three tries; after that the claim stays in progress for the next dispatch. A claim put back in the queue after an error is tried once more. `finish_run` marks the dispatch finished once every claim agent has finished.
 - Each claim run gets its own `PostgresSaver` on the process's pool: up to 4 connections in the agent's service, 2 for the command line, and a claim agent waits for a free one rather than fail.
-- `agent/service.py`: the agent's service, FastAPI on port 8002. `start_dispatch` answers 202 at once and runs the dispatcher in the background with up to N claim agents at once; while a dispatch is running, another start gets 409. When the service starts, it marks any dispatch left running from before as stopped, and the next dispatch carries its claims on. `resume_claim` answers at once and carries the claim on in the background, only if it is paused for a sign-off that has now been given; the dispatcher leaves out a claim being resumed.
+- `agent/service.py`: the agent's service, FastAPI on port 8002. `start_dispatch` (N) and `start_evaluation` (the set, `tiny` and N) answer 202 at once and run the dispatcher in the background with up to N claim agents at once; while a dispatch or evaluation is running, another start gets 409. When the service starts, it marks any dispatch or evaluation left running from before as stopped; the next dispatch carries on the queue's claims, and never an evaluation's copies. `resume_claim` answers at once and carries the claim on in the background, only if it is paused for a sign-off that has now been given; the dispatcher leaves out a claim being resumed.
 - `backend/agent_service.py`: the backend's calls to the agent's service. A start passes on the service's refusal, or says "The agent's service isn't running. Start it with npm run dev." if it can't be reached.
 - `dashboard/`: React, Vite and TypeScript in the brand from `docs/BRAND.md`, light and dark. It has three pages, on hash routes:
   - The queue (`#/`): a start form (claim agents at once, 1 to 25, 3 to start with, and "Start dispatch", off while a dispatch is running, with the reason if a start is refused), the latest dispatch (each of its claims and where it stands, its model cost and time, and once it has finished, a summary from the records) above every claim and where it stands, both refreshing every two seconds.
@@ -36,7 +36,7 @@ The claims platform from `docs/SPEC.md`: the pilot, built to `docs/PLAN.md`; the
 ## Commands
 
 - `npm run dev`: starts the backend (port 8000, on Supabase from `.env`), the agent's service (port 8002) and the dashboard (http://localhost:5173). The backend seeds the database if it has no tables.
-- `npm run seed`: resets the queue on Supabase, with every claim waiting, and clears the runs and the agent's saved threads. A decided claim is final, so reseed to run the queue again.
+- `npm run seed`: resets the queue on Supabase, with every claim waiting, stores the labelled sets, and clears the runs, the evaluations and the agent's saved threads. The swarm's tables and columns need a reseed on a database seeded before them. A decided claim is final, so reseed to run the queue again.
 - `uv run -m agent CLM-1001`: works the claims named, one at a time, with no run: carries a claim in progress on, or starts a waiting one.
 - `npm run check`: every check. It needs no `.env`.
 
@@ -77,8 +77,12 @@ The backend:
 | `start_dispatch` | `POST /api/dispatches` |
 | `open_dispatch` | `POST /api/runs/dispatches` |
 | `finish_run` | `POST /api/runs/{run_id}/finish` |
+| `open_evaluation` | `POST /api/runs/evaluations` |
 | `stop_running_runs` | `POST /api/runs/stop` |
 | `get_latest_dispatch` | `GET /api/dispatches/latest` |
+| `start_evaluation` | `POST /api/evaluations` |
+| `list_evaluations` | `GET /api/evaluations` |
+| `get_evaluation` | `GET /api/evaluations/{run_id}` |
 | `start_claim` | `POST /api/claims/{claim_id}/start` |
 | `release_claim` | `POST /api/claims/{claim_id}/release` |
 | `add_step` | `POST /api/claims/{claim_id}/steps` |
@@ -94,4 +98,5 @@ The agent's service:
 |---|---|
 | `health` | `GET /health` |
 | `start_dispatch` | `POST /dispatches` |
+| `start_evaluation` | `POST /evaluations` |
 | `resume_claim` | `POST /claims/{claim_id}/resume` |

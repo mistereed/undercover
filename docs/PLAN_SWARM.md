@@ -195,14 +195,18 @@ The brief was written against the course's reference build. AGENTS.md says to fo
 
 **Why now:** the dispatcher and the service are in place, so an evaluation is a dispatch of copies plus the scores.
 
-- [ ] A test: seeding stores 50 labelled claims (25 in each set, 5 of each `tiny`) and 50 decisions, and the queue still lists the 25 claims and no more
-- [ ] A test on a stub model: an evaluation of the tiny evaluation set leaves the queue's statuses and counts as they were, and its 5 copies are worked through the dispatcher
-- [ ] A test: a copy approved over the limit counts as finished, its thread's checkpoints are gone, and `sign_off_claim` on it returns 409
-- [ ] A test: `get_claim` on a copy holds nothing from `handler_decisions`: not the handler's decision, payout or reason
-- [ ] A test of `backend/scoring.py` against measures worked out by hand for a small run with every kind of mistake, including a claim the agent didn't decide counting as a referral
-- [ ] A test: an evaluation records its set, `tiny`, N, model and reasoning effort, and each claim's decision, payout, reason, cost and time
-- [ ] A test: an evaluation stopped partway (its service restarted) shows as `stopped`, and a dispatch never carries its copies on
-- [ ] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+- [x] A test: seeding stores 50 labelled claims (25 in each set, 5 of each `tiny`) and 50 decisions, and the queue still lists the 25 claims and no more
+- [x] A test on a stub model: an evaluation of the tiny evaluation set leaves the queue's statuses and counts as they were, and its 5 copies are worked through the dispatcher
+- [x] A test: a copy approved over the limit counts as finished, its thread's checkpoints are gone, and `sign_off_claim` on it returns 409
+- [x] A test: `get_claim` on a copy holds nothing from `handler_decisions`: not the handler's decision, payout or reason
+- [x] A test of `backend/scoring.py` against measures worked out by hand for a small run with every kind of mistake, including a claim the agent didn't decide counting as a referral
+- [x] A test: an evaluation records its set, `tiny`, N, model and reasoning effort, and each claim's decision, payout, reason, cost and time
+- [x] A test: an evaluation stopped partway (its service restarted) shows as `stopped`, and a dispatch never carries its copies on
+- [x] pytest passes with coverage at 80% or more, and ruff and pyright are clean
+
+*Done.* The tests are in `backend/tests/test_evaluations.py` and `agent/tests/test_evaluations.py`; pytest has 132 tests at 98% coverage. Two things to know:
+- An approval held for sign-off in an evaluation keeps the status `awaiting_sign_off` on its copy, so the evaluation page can show what the agent would have held. It counts as finished because nothing ever resumes it: its saved progress is deleted and `sign_off_claim` refuses it.
+- A copy still hitting rate limits after the dispatcher's three tries stays `in_progress` with its saved progress, as a dispatch's claim does. No dispatch lists copies, so nothing carries it on, and it scores as a referral.
 
 ## Phase 5: The Scoreboard page
 
