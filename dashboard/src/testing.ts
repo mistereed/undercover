@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { createElement } from "react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
-import type { Handler } from "./api";
+import type { Handler, SettingsInForce } from "./api";
 import { HandlerContext } from "./handler";
 
 export function stubApi(routes: Record<string, unknown>) {
@@ -122,6 +122,7 @@ export const OVER_LIMIT_DECISION = {
   payout: 3750,
   reason: "Treatment is covered, less the $50 deductible.",
   policy_section: "7. Emergency Medical",
+  approval_limit: 1000,
   decided_at: null,
 };
 
@@ -241,5 +242,44 @@ export function evaluationDetail() {
         seconds: 42,
       },
     ],
+  };
+}
+
+export function settingsInForce(
+  overrides: Partial<SettingsInForce> = {},
+): SettingsInForce {
+  const noise = {
+    accuracy: 0.1,
+    grade: 0.15,
+    cost_per_claim: 0.15,
+    seconds_per_claim: 0.15,
+  };
+  return {
+    settings: {
+      approval_limit: 1000,
+      objectives: { accuracy: 0.6, grade: 1 },
+      noise,
+      tolerance: { ...noise, cost_per_claim: 1, seconds_per_claim: 0.25 },
+      spending_limit: 0.5,
+      agents_at_once: 25,
+    },
+    changes: [
+      {
+        setting: "approval_limit",
+        old: 750,
+        new: 1000,
+        changed_by: "Dana Whitfield",
+        changed_at: "2026-12-16T15:00:00+00:00",
+      },
+    ],
+    models_allowed: [
+      {
+        model: "openai/gpt-6-luna",
+        reasoning_efforts: ["none", "low", "medium"],
+        input_price: 0.1,
+        output_price: 0.5,
+      },
+    ],
+    ...overrides,
   };
 }

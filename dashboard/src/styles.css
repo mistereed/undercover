@@ -7,12 +7,13 @@
   --navy: #0b2545;
   --mist: #e8eef2;
 
-  --page: #f0f4f5;
-  --panel: #ffffff;
-  --ink: var(--navy);
-  --muted: #4a5d6e;
-  --link: #1d6b62;
-  --rule: #dde5e8;
+  --page: light-dark(#f0f4f5, #04232e);
+  --panel: light-dark(#ffffff, #000000);
+  --ink: light-dark(var(--navy), var(--mist));
+  --muted: light-dark(#4a5d6e, #a9bac4);
+  --link: light-dark(#1d6b62, #6fd3c6);
+  --rule: light-dark(#dde5e8, #17323c);
+  --decided: light-dark(var(--slate), #3b6577);
 
   color-scheme: light dark;
   font-family: Inter, system-ui, sans-serif;
@@ -22,15 +23,12 @@
   background: var(--page);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #04232e;
-    --panel: #000000;
-    --ink: var(--mist);
-    --muted: #a9bac4;
-    --link: #6fd3c6;
-    --rule: #17323c;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {
@@ -161,7 +159,7 @@ td.number {
 }
 
 .state-decided {
-  background: var(--slate);
+  background: var(--decided);
   color: #ffffff;
 }
 
@@ -177,7 +175,7 @@ td.number {
 }
 
 .run-finished {
-  background: var(--slate);
+  background: var(--decided);
   color: #ffffff;
 }
 
@@ -187,13 +185,6 @@ td.number {
   border-radius: 8px;
   background: var(--crimson);
   color: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  .state-decided,
-  .run-finished {
-    background: #3b6577;
-  }
 }
 
 .figures {
@@ -364,6 +355,7 @@ input {
 
 button {
   border: 0;
+  border-radius: 8px;
   background: var(--teal);
   color: var(--navy);
   font-weight: 600;
@@ -462,4 +454,126 @@ button.quiet {
   white-space: pre-wrap;
   font-size: 0.9rem;
   line-height: 1.6;
+}
+
+button.danger {
+  background: var(--crimson);
+  color: #ffffff;
+}
+
+.page-header {
+  padding: 0.25rem 0;
+}
+
+.page-header p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.page-title h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.panel > h3:first-child {
+  margin-top: 0;
+}
+
+.halves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: 1rem;
+}
+
+.settings {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.setting label {
+  display: grid;
+  grid-template-columns: 14rem auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.setting-value {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.setting input {
+  width: 6rem;
+  text-align: right;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+input:disabled {
+  background: var(--page);
+  color: var(--muted);
+}
+
+.unit {
+  min-width: 5rem;
+  color: var(--muted);
+}
+
+.form-actions,
+.dialog-actions,
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.choices input {
+  width: auto;
+}
+
+.notice {
+  margin: 0;
+}
+
+.empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+dialog {
+  width: min(34rem, calc(100vw - 3rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(11 37 69 / 55%);
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+  margin-top: 1.25rem;
 }

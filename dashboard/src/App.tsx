@@ -6,6 +6,7 @@ import { useHash } from "./hooks";
 import { Instructions } from "./Instructions";
 import { Queue } from "./Queue";
 import { Scoreboard } from "./Scoreboard";
+import { SettingsPage } from "./SettingsPage";
 import { SignedIn } from "./SignedIn";
 
 function Page({ hash }: Readonly<{ hash: string }>) {
@@ -16,6 +17,7 @@ function Page({ hash }: Readonly<{ hash: string }>) {
     return <EvaluationPage key={evaluation[1]} runId={evaluation[1]} />;
   if (hash === "#/scoreboard") return <Scoreboard />;
   if (hash === "#/instructions") return <Instructions />;
+  if (hash === "#/settings") return <SettingsPage />;
   return <Queue />;
 }
 
@@ -65,6 +67,12 @@ function ClaimsDesk() {
             aria-current={hash === "#/instructions" ? "page" : undefined}
           >
             Agent instructions
+          </a>
+          <a
+            href="#/settings"
+            aria-current={hash === "#/settings" ? "page" : undefined}
+          >
+            Settings
           </a>
         </nav>
         <WhoIsSignedIn />

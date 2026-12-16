@@ -61,6 +61,15 @@ handlers = Table(
     Column("can_approve_over_limit", Boolean, nullable=False),
 )
 
+setting_changes = Table(
+    "setting_changes",
+    metadata,
+    Column("change_id", Integer, primary_key=True, autoincrement=True),
+    Column("handler_id", Text, ForeignKey("handlers.handler_id")),
+    Column("at", Text, nullable=False),
+    Column("record", Text, nullable=False),
+)
+
 claims = Table(
     "claims",
     metadata,
@@ -77,6 +86,7 @@ claims = Table(
     Column("payout", Float),
     Column("reason", Text),
     Column("policy_section", Text),
+    Column("approval_limit", Float),
     Column("decided_at", Text),
     Column("attempts", Integer, nullable=False, default=0),
     Column("thread_id", Text),

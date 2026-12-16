@@ -2,10 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles.css";
+import { savedTheme, showTheme } from "./theme";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");
 
+showTheme(savedTheme());
 createRoot(root).render(
   <StrictMode>
     <App />

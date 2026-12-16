@@ -62,7 +62,11 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
       {detail.evaluation_id === null &&
         detail.status === "awaiting_sign_off" &&
         decision && (
-          <SignOff claimId={claim.claim_id} payout={decision.payout} />
+          <SignOff
+            claimId={claim.claim_id}
+            payout={decision.payout}
+            limit={decision.approval_limit}
+          />
         )}
       {decision && (
         <DecisionPanel

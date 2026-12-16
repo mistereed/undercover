@@ -11,3 +11,8 @@ vi.mock("./auth", () => ({
     return () => undefined;
   }),
 }));
+
+// jsdom has no showModal yet.
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.setAttribute("open", "");
+};

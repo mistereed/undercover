@@ -106,6 +106,7 @@ export interface Decision {
   payout: number;
   reason: string;
   policy_section: string;
+  approval_limit: number;
   decided_at: string | null;
 }
 
@@ -146,6 +147,46 @@ export interface Handler {
   name: string;
   role: string;
   can_approve_over_limit: boolean;
+}
+
+export interface Objectives {
+  accuracy: number;
+  grade: number;
+}
+
+export interface Margins extends Objectives {
+  cost_per_claim: number;
+  seconds_per_claim: number;
+}
+
+export interface Settings {
+  approval_limit: number;
+  objectives: Objectives;
+  noise: Margins;
+  tolerance: Margins;
+  spending_limit: number;
+  agents_at_once: number;
+}
+
+export interface ModelAllowed {
+  model: string;
+  reasoning_efforts: string[];
+  input_price: number;
+  output_price: number;
+}
+
+export interface SettingChange {
+  setting: string;
+  old: number;
+  new: number;
+  changed_by: string;
+  changed_at: string;
+}
+
+export interface SettingsInForce {
+  settings: Settings;
+  changes: SettingChange[];
+  models_allowed: ModelAllowed[];
 }
 
 export interface AgentInstructions {

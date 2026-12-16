@@ -32,6 +32,3 @@ def sections(document: str) -> list[tuple[int, str, str]]:
         (int(h.group(1)), h.group(2), text[h.start() : end].strip())
         for h, end in zip(headings, ends, strict=True)
     ]
-
-
-PAYOUT_LIMIT: float = load("company.json")["payout_approval_limit"]

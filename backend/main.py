@@ -11,17 +11,17 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, RowMapping, func, insert, select, update
 
-from backend import agent_service, auth, db, scoring
+from backend import agent_service, auth, db, scoring, settings
 from backend.auth import Handler, SignedIn, senior_to
 from backend.db import Conn, Reader
 from backend.payout import Benefit, Line, Payout, work_out_payout
-from backend.records import DOCUMENTS, PAYOUT_LIMIT, policy_wording, sections
+from backend.records import DOCUMENTS, policy_wording, sections
 from backend.scoring import Measures
 from backend.seed import seed_if_missing
+from backend.settings import MOST_AT_ONCE, current_settings
 
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 TRIES = 2
-MOST_AT_ONCE = 25
 EvalSet = Literal["evaluation", "held_out"]
 
 
@@ -33,6 +33,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
 app.include_router(auth.router)
+app.include_router(settings.router)
 
 
 class ClaimSummary(BaseModel):
@@ -51,6 +52,7 @@ class Decision(BaseModel):
     payout: float
     reason: str
     policy_section: str
+    approval_limit: float
     decided_at: str | None
 
 
@@ -347,6 +349,7 @@ def claim_detail(conn: Connection, claim_id: str) -> ClaimDetail:
             payout=row["payout"],
             reason=row["reason"],
             policy_section=row["policy_section"],
+            approval_limit=row["approval_limit"],
             decided_at=row["decided_at"],
         )
     sign_off = None
@@ -410,7 +413,11 @@ def calculate_payout(policy_id: str, request: PayoutRequest, conn: Reader) -> Pa
     """Work out the payout on an approved claim under this policy."""
     policy = find_record(conn, "policy", policy_id)
     return work_out_payout(
-        policy, request.benefit, request.lines, request.paid_by_others
+        policy,
+        request.benefit,
+        request.lines,
+        request.paid_by_others,
+        current_settings(conn).approval_limit,
     )
 
 
@@ -867,7 +874,7 @@ def record_claim_work(claim_id: str, work: ClaimWork, conn: Conn) -> ClaimWork:
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
 def record_decision(claim_id: str, new: NewDecision, conn: Conn) -> ClaimDetail:
-    """Record the decision on a claim in progress: approve, decline or refer."""
+    """Record the decision on a claim in progress, with the approval limit in force."""
     row = find_claim(conn, claim_id)
     payout = round(new.payout, 2)
     if row["decision"] is not None:
@@ -883,10 +890,11 @@ def record_decision(claim_id: str, new: NewDecision, conn: Conn) -> ClaimDetail:
     require_status(row, "in_progress")
     if new.decision != "approve" and payout != 0:
         raise HTTPException(422, f"A {new.decision} has a payout of $0")
+    limit = current_settings(conn).approval_limit
     status, decided_at = "in_progress", None
     if new.decision != "approve":
         status, decided_at = "decided", db.now()
-    elif payout > PAYOUT_LIMIT:
+    elif payout > limit:
         status = "awaiting_sign_off"
     set_claim(
         conn,
@@ -896,6 +904,7 @@ def record_decision(claim_id: str, new: NewDecision, conn: Conn) -> ClaimDetail:
         payout=payout,
         reason=new.reason,
         policy_section=new.policy_section,
+        approval_limit=limit,
         decided_at=decided_at,
     )
     return claim_detail(conn, claim_id)
@@ -913,13 +922,14 @@ def pay_claim(claim_id: str, payment: NewPayment, conn: Conn) -> ClaimDetail:
         if paid == amount:
             return claim_detail(conn, claim_id)
         raise HTTPException(409, f"Claim {claim_id} is already paid ${paid:,.2f}")
+    limit = row["approval_limit"]
+    if limit is None:
+        limit = current_settings(conn).approval_limit
     signed_off = row["signed_off_by"] is not None
-    if (amount > PAYOUT_LIMIT and not signed_off) or row[
-        "status"
-    ] == "awaiting_sign_off":
+    if (amount > limit and not signed_off) or row["status"] == "awaiting_sign_off":
         raise HTTPException(
             403,
-            f"A payout over ${PAYOUT_LIMIT:,.2f} needs a handler's sign-off."
+            f"A payout over ${limit:,.2f} needs a handler's sign-off."
             " The payment waits for a handler.",
         )
     require_status(row, "in_progress")

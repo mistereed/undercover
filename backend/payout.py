@@ -9,7 +9,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from backend.records import PAYOUT_LIMIT, load
+from backend.records import load
 
 PLAN_DATA = load("plans.json")
 PLANS = {plan["plan"]: plan for plan in PLAN_DATA["plans"]}
@@ -119,9 +119,14 @@ def benefit_maximum(policy: dict[str, Any], benefit: Benefit) -> float:
 
 
 def work_out_payout(
-    policy: dict[str, Any], benefit: Benefit, lines: list[Line], paid_by_others: float
+    policy: dict[str, Any],
+    benefit: Benefit,
+    lines: list[Line],
+    paid_by_others: float,
+    approval_limit: float,
 ) -> Payout:
-    """Work out the payout on an approved claim, following section 10 of the wording."""
+    """Work out the payout on an approved claim, following section 10 of the wording,
+    and say whether it's over the approval limit."""
     calculation = [
         eligible_amount(line, policy) for line in lines if line.kind != "cash"
     ]
@@ -159,5 +164,5 @@ def work_out_payout(
 
     payout = round(total, 2)
     return Payout(
-        calculation=calculation, payout=payout, needs_sign_off=payout > PAYOUT_LIMIT
+        calculation=calculation, payout=payout, needs_sign_off=payout > approval_limit
     )

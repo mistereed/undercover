@@ -6,7 +6,8 @@ import { useHandler } from "./handler";
 export function SignOff({
   claimId,
   payout,
-}: Readonly<{ claimId: string; payout: number }>) {
+  limit,
+}: Readonly<{ claimId: string; payout: number; limit: number }>) {
   const handler = useHandler();
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -27,7 +28,7 @@ export function SignOff({
     <section className="panel sign-off">
       <h2>Sign-off needed</h2>
       <p>
-        The agent approved a payout of {money(payout)}, over the $1,000.00
+        The agent approved a payout of {money(payout)}, over the {money(limit)}
         limit. The payment waits until a handler signs off, and then the agent
         pays it.
       </p>

@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 function signOffAsDana() {
-  renderAs(DANA, <SignOff claimId="CLM-1003" payout={3750} />);
+  renderAs(DANA, <SignOff claimId="CLM-1003" payout={3750} limit={1000} />);
   fireEvent.click(screen.getByRole("button", { name: "Sign off $3,750.00" }));
 }
 

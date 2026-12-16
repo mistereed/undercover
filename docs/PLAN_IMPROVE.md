@@ -370,16 +370,16 @@ The agent's service gains `start_round`, `decide_proposal` and `stop_round`.
 
 **Why now:** the improver works to these numbers, and the Settings page is the first new page.
 
-- [ ] pytest: seeding writes the first settings: approval limit $1,000, objectives `accuracy 0.6` and `grade 1.0`, the lab's noise and tolerance, a spending limit of $0.50 and 25 agents at once.
-- [ ] pytest: `change_settings` by Dana Whitfield adds a row with her id and the time. Marcus Oyelaran gets 403 and nothing is recorded. Values outside sensible bounds get 422, such as a negative limit or 0 agents.
-- [ ] pytest: after the limit changes from $1,000 to $2,000, a claim decided before still needs a sign-off to pay $1,500. A claim decided after pays $1,500 with no sign-off. `work_out_payout` reports the new limit.
-- [ ] pytest: with `MODEL_NAME` set, the models allowed are that one model at `default` at a price of 0.
-- [ ] vitest: the Settings page shows every setting with who last changed it and when, and the models allowed with their efforts and prices.
+- [x] pytest: seeding writes the first settings: approval limit $1,000, objectives `accuracy 0.6` and `grade 1.0`, the lab's noise and tolerance, a spending limit of $0.50 and 25 agents at once.
+- [x] pytest: `change_settings` by Dana Whitfield adds a row with her id and the time. Marcus Oyelaran gets 403 and nothing is recorded. Values outside sensible bounds get 422, such as a negative limit or 0 agents.
+- [x] pytest: after the limit changes from $1,000 to $2,000, a claim decided before still needs a sign-off to pay $1,500. A claim decided after pays $1,500 with no sign-off. `work_out_payout` reports the new limit.
+- [x] pytest: with `MODEL_NAME` set, the models allowed are that one model at `default` at a price of 0.
+- [x] vitest: the Settings page shows every setting with who last changed it and when, and the models allowed with their efforts and prices.
   - Dana Whitfield can edit and save, after the dashboard's own confirmation dialog.
   - Marcus Oyelaran sees the values with the reason he can't change them.
-- [ ] vitest: the appearance switch (light, dark, same as the computer) sets `data-theme` on the page and is remembered in `localStorage`.
-- [ ] e2e: Dana Whitfield changes the spending limit and sees it saved after a reload, and switches to dark and back.
-- [ ] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
+- [x] vitest: the appearance switch (light, dark, same as the computer) sets `data-theme` on the page and is remembered in `localStorage`.
+- [x] e2e: Dana Whitfield changes the spending limit and sees it saved after a reload, and switches to dark and back.
+- [x] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
 
 ## Phase 3: The configuration in versions
 

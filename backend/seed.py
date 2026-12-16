@@ -8,6 +8,7 @@ from sqlalchemy import Connection, insert, inspect, text
 
 from backend import db
 from backend.records import load
+from backend.settings import first_settings, record_settings
 
 CHECKPOINT_TABLES = ["checkpoint_writes", "checkpoint_blobs", "checkpoints"]
 LABELLED_SETS = {
@@ -67,8 +68,8 @@ def create_tables(conn: Connection) -> None:
 
 
 def seed() -> None:
-    """Create the tables and load the queue, policies, customers and handlers, and
-    the labelled sets."""
+    """Create the tables and load the queue, policies, customers, handlers and
+    settings, and the labelled sets."""
     with db.engine().begin() as conn:
         create_tables(conn)
         conn.execute(
@@ -102,6 +103,7 @@ def seed() -> None:
                 for h in load("handlers.json")
             ],
         )
+        record_settings(conn, first_settings(), None)
         conn.execute(
             insert(db.claims),
             [
