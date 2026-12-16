@@ -85,7 +85,7 @@ def test_line_for_a_claim_with_no_decision():
 
 
 def test_cli_works_named_claims_with_no_run(api, monkeypatch, capsys):
-    monkeypatch.setattr(cli.main, "model", lambda: declines("CLM-1003"))
+    monkeypatch.setattr(cli.main, "model", lambda _: declines("CLM-1003"))
     cli.run(["CLM-1003", "CLM-1003", "CLM-9999"])
     assert capsys.readouterr().out.splitlines() == [
         "CLM-1003  decline  $0.00  decided",

@@ -1,4 +1,5 @@
-import type { EvalSet, Run, RunStatus, Status } from "./api";
+import type { EvalSet, Run, RunStatus, Status, Version } from "./api";
+import type { Tone } from "./StatusBadge";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -92,6 +93,26 @@ export const EVAL_SET_LABELS: Record<EvalSet, string> = {
 export function setLabel(run: Run): string {
   const set = run.eval_set ? EVAL_SET_LABELS[run.eval_set] : "";
   return run.tiny ? `${set}, tiny five` : set;
+}
+
+export const VERSION_STATES: Record<
+  Version["state"],
+  { tone: Tone; label: string }
+> = {
+  current: { tone: "teal", label: "Current" },
+  kept: { tone: "slate", label: "Kept, then replaced" },
+  rolled_back: { tone: "crimson", label: "Rolled back" },
+  under_test: { tone: "sand", label: "Being tested" },
+};
+
+export function modelLabel(
+  from: Pick<Version, "model" | "reasoning_effort">,
+): string {
+  return `${from.model}, ${from.reasoning_effort} effort`;
+}
+
+export function grade(score: number | null): string {
+  return score === null ? "Not graded" : score.toFixed(2);
 }
 
 export function percent(share: number): string {

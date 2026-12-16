@@ -58,13 +58,12 @@ test("a handler's sign-off reaches the agent's service", async ({
   });
 });
 
-test("the instructions are read only", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "Agent instructions" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Working a claim" }),
-  ).toBeVisible();
+test("the configuration page shows the current version, read only", async ({
+  page,
+}) => {
+  await page.getByRole("link", { name: "Configuration" }).click();
+  await expect(page.getByRole("heading", { name: "Version 1" })).toBeVisible();
+  await page.getByText("The instructions in full").click();
   await expect(page.getByText(/working one claim/)).toBeVisible();
-  await expect(page.getByText(/running the claims queue/)).toHaveCount(0);
   await expect(page.getByRole("textbox")).toHaveCount(0);
 });

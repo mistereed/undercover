@@ -189,8 +189,42 @@ export interface SettingsInForce {
   models_allowed: ModelAllowed[];
 }
 
-export interface AgentInstructions {
-  claim: string;
+export interface Version {
+  version: number;
+  instructions: string;
+  model: string;
+  reasoning_effort: string;
+  based_on: number | null;
+  reason: string;
+  proposed_by: string;
+  approved_by: string | null;
+  created_at: string;
+  round_id: number | null;
+  state: "current" | "kept" | "rolled_back" | "under_test";
+}
+
+export interface VersionScores {
+  runs: number;
+  decision_accuracy: number;
+  accuracy: number;
+  grade: number | null;
+  cost_per_claim: number;
+  seconds_per_claim: number;
+}
+
+export interface VersionSummary extends Version {
+  held_out: VersionScores | null;
+}
+
+export interface DiffLine {
+  kind: "added" | "removed" | "same" | "gap";
+  text: string;
+}
+
+export interface VersionDetail {
+  version: Version;
+  before: Version | null;
+  changes: DiffLine[];
 }
 
 export type RunStatus = "running" | "finished" | "stopped";
@@ -203,6 +237,8 @@ export interface Run {
   n: number;
   model: string;
   reasoning_effort: string;
+  config_version: number;
+  round_id: number | null;
   eval_set: EvalSet | null;
   tiny: boolean | null;
   status: RunStatus;
@@ -246,6 +282,7 @@ export interface Measures {
   accuracy: number;
   cost_of_mistakes: number;
   straight_through: number;
+  grade: number | null;
   model_cost_per_claim: number;
   seconds_per_claim: number;
   seconds: number;

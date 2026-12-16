@@ -70,6 +70,34 @@ setting_changes = Table(
     Column("record", Text, nullable=False),
 )
 
+configurations = Table(
+    "configurations",
+    metadata,
+    Column("version", Integer, primary_key=True),
+    Column("based_on", Integer, ForeignKey("configurations.version")),
+    Column("instructions", Text, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("reasoning_effort", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("proposed_by", Text, nullable=False),
+    Column("approver_id", Text, ForeignKey("handlers.handler_id")),
+    Column("created_at", Text, nullable=False),
+    Column("round_id", Integer),
+    Column("state", Text, nullable=False),
+)
+
+recipes = Table(
+    "recipes",
+    metadata,
+    Column("version", Integer, primary_key=True),
+    Column("recipe", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("proposed_by", Text, nullable=False),
+    Column("approver_id", Text, ForeignKey("handlers.handler_id")),
+    Column("created_at", Text, nullable=False),
+    Column("round_id", Integer),
+)
+
 claims = Table(
     "claims",
     metadata,
@@ -124,6 +152,13 @@ runs = Table(
     Column("n", Integer, nullable=False),
     Column("model", Text, nullable=False),
     Column("reasoning_effort", Text, nullable=False),
+    Column(
+        "config_version",
+        Integer,
+        ForeignKey("configurations.version"),
+        nullable=False,
+    ),
+    Column("round_id", Integer),
     Column("eval_set", Text),
     Column("tiny", Boolean),
     Column("status", Text, nullable=False),

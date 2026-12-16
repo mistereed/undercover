@@ -7,7 +7,7 @@ thread's last checkpoint: after a restart, or after a handler's sign-off.
 import json
 import os
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, TypedDict
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
@@ -22,32 +22,39 @@ from pydantic import SecretStr
 from agent import graph, tools
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "openai/gpt-6-luna"
-DEFAULT_EFFORT = "low"
 MODEL_TIMEOUT = 120
 RESULT_PREVIEW = 300
 
 ClaimGraph = CompiledStateGraph[Any, Any, Any, Any]
 
 
-def model_name() -> str:
-    """Return the model in MODEL_NAME, or GPT-6 Luna by default."""
-    return os.getenv("MODEL_NAME") or DEFAULT_MODEL
+class Configuration(TypedDict):
+    """What a claim agent is built from: one version of our configuration."""
+
+    version: int
+    instructions: str
+    model: str
+    reasoning_effort: str
 
 
-def reasoning_effort() -> str:
-    """Return the reasoning effort: low for the default model, none for MODEL_NAME's."""
-    return "none" if os.getenv("MODEL_NAME") else DEFAULT_EFFORT
+def configuration(version: int | None = None) -> Configuration:
+    """Read a version of the claim agent's configuration, or the current one."""
+    name = "current" if version is None else version
+    with tools.backend() as client:
+        response = client.get(f"/api/configurations/{name}/agent")
+    response.raise_for_status()
+    return response.json()
 
 
-def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna at low reasoning effort."""
-    effort = reasoning_effort()
+def model(built_from: Configuration) -> ChatOpenAI:
+    """Return a version's model at its reasoning effort; at default, OpenRouter
+    chooses the effort."""
+    effort = built_from["reasoning_effort"]
     return ChatOpenAI(
-        model=model_name(),
+        model=built_from["model"],
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=None if effort == "none" else effort,
+        reasoning_effort=None if effort == "default" else effort,
         timeout=MODEL_TIMEOUT,
     )
 
@@ -97,11 +104,15 @@ def node_steps(node: str, update: Any) -> list[tuple[str, str]]:
     return [s for m in (update or {}).get("messages", []) for s in steps(m)]
 
 
-def claim_graph(llm: BaseChatModel | None) -> ClaimGraph:
-    """Build the claim graph on the instructions from the backend."""
-    with tools.backend() as client:
-        instructions = client.get("/api/instructions").json()["claim"]
-    return graph.build_graph(llm or model(), graph.checkpointer(), instructions)
+def claim_graph(
+    llm: BaseChatModel | None, built_from: Configuration | None = None
+) -> ClaimGraph:
+    """Build the claim graph from a version of the configuration, or from the current
+    one when there's none."""
+    built_from = built_from or configuration()
+    return graph.build_graph(
+        llm or model(built_from), graph.checkpointer(), built_from["instructions"]
+    )
 
 
 def thread(thread_id: str, run_id: int | None = None) -> RunnableConfig:
@@ -171,6 +182,7 @@ def run(
     llm: BaseChatModel | None = None,
     *,
     run_id: int | None = None,
+    built_from: Configuration | None = None,
 ) -> str:
     """Work one waiting claim from a clean start in a new thread, recording each step
     on the claim, and return the claim agent's final reply."""
@@ -178,7 +190,13 @@ def run(
         client.post(
             f"/api/claims/{claim_id}/start", json={"thread_id": thread_id}
         ).raise_for_status()
-    return drive(claim_graph(llm), claim_id, thread_id, first_message(claim_id), run_id)
+    return drive(
+        claim_graph(llm, built_from),
+        claim_id,
+        thread_id,
+        first_message(claim_id),
+        run_id,
+    )
 
 
 def carry_on(
@@ -186,6 +204,7 @@ def carry_on(
     llm: BaseChatModel | None = None,
     *,
     run_id: int | None = None,
+    built_from: Configuration | None = None,
     only_after_sign_off: bool = False,
 ) -> str | None:
     """Carry on with a claim from its thread's last checkpoint: resume it after a
@@ -196,7 +215,7 @@ def carry_on(
     thread_id = record["thread_id"]
     if thread_id is None:
         return None
-    claim_graph_ = claim_graph(llm)
+    claim_graph_ = claim_graph(llm, built_from)
     state = claim_graph_.get_state(thread(thread_id))
     if state.interrupts:
         if record["sign_off"] is None:

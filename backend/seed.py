@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import Connection, insert, inspect, text
 
 from backend import db
+from backend.configurations import store_first_versions
 from backend.records import load
 from backend.settings import first_settings, record_settings
 
@@ -68,8 +69,8 @@ def create_tables(conn: Connection) -> None:
 
 
 def seed() -> None:
-    """Create the tables and load the queue, policies, customers, handlers and
-    settings, and the labelled sets."""
+    """Create the tables and load the queue, policies, customers, handlers,
+    settings, the first configuration and recipe, and the labelled sets."""
     with db.engine().begin() as conn:
         create_tables(conn)
         conn.execute(
@@ -104,6 +105,7 @@ def seed() -> None:
             ],
         )
         record_settings(conn, first_settings(), None)
+        store_first_versions(conn)
         conn.execute(
             insert(db.claims),
             [

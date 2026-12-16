@@ -39,6 +39,7 @@ it("shows a running dispatch's claims and where each stands", async () => {
       /up to 3 claim agents at once\. The claim agents are working\./,
     ),
   ).toBeDefined();
+  expect(screen.getByText("Version 2")).toBeDefined();
   expect(screen.getByText("$0.0423")).toBeDefined();
   expect(screen.getByText("1 min 23 s")).toBeDefined();
   expect(screen.queryByRole("heading", { name: "Summary" })).toBeNull();

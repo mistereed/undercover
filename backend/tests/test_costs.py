@@ -5,7 +5,7 @@ WORK = {
     "seconds": 12.5,
 }
 
-DISPATCH = {"n": 1, "model": "stub", "reasoning_effort": "none", "claim_ids": []}
+DISPATCH = {"n": 1, "claim_ids": []}
 
 
 def test_a_model_call_and_a_stretch_of_work_with_no_run_are_recorded(client):

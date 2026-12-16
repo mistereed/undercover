@@ -37,8 +37,6 @@ test("the queue page shows the latest dispatch and its summary", async ({
   const opened = await request.post("/api/runs/dispatches", {
     data: {
       n: 2,
-      model: "openai/gpt-6-luna",
-      reasoning_effort: "low",
       claim_ids: ["CLM-1024", "CLM-1025"],
     },
   });

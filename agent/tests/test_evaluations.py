@@ -60,8 +60,6 @@ def test_a_stopped_evaluation_shows_as_stopped_and_no_dispatch_carries_it_on(api
         "/api/runs/evaluations",
         json={
             "n": 5,
-            "model": "stub",
-            "reasoning_effort": "none",
             "eval_set": "held_out",
             "tiny": True,
         },

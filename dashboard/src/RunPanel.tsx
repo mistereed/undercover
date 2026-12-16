@@ -65,6 +65,10 @@ function Dispatch({ detail }: Readonly<{ detail: DispatchDetail }>) {
           <dd>{claims.length}</dd>
         </div>
         <div>
+          <dt>Configuration</dt>
+          <dd>Version {run.config_version}</dd>
+        </div>
+        <div>
           <dt>Model cost</dt>
           <dd>{cost(detail.model_cost)}</dd>
         </div>

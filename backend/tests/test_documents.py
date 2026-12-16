@@ -28,12 +28,6 @@ def test_unknown_document_or_section_is_404(client):
     assert response.json()["detail"] == "No section 15 in claims_manual"
 
 
-def test_instructions_for_working_a_claim(client):
-    instructions = client.get("/api/instructions").json()
-    assert "working one claim" in instructions["claim"]
-    assert "read_section" in instructions["claim"]
-
-
 def test_instructions_never_draw_on_the_evals():
     found = subprocess.run(
         ["grep", "-rn", "evals", "backend/instructions"],  # noqa: S607

@@ -10,7 +10,7 @@ from agent.tests.test_agent import act, decision, stub
 from backend import db
 from backend.tests.sign_in import as_
 
-DISPATCH = {"n": 1, "model": "stub", "reasoning_effort": "none", "claim_ids": []}
+DISPATCH = {"n": 1, "claim_ids": []}
 
 
 def priced(message, input_tokens, output_tokens, cost):

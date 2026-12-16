@@ -20,16 +20,18 @@ from langgraph.types import RetryPolicy, Send
 from agent import harness, main, tools
 from agent.graph import WAIT_AND_CARRY_ON
 from agent.harness import ClaimModel
+from agent.main import Configuration
 
 TRIES = 3
 RETRY_DELAY = 5.0
 
 
 class Task(TypedDict):
-    """One claim for one claim agent, in its run."""
+    """One claim for one claim agent, in its run, built from the run's version."""
 
     claim_id: str
     run_id: int
+    built_from: Configuration
 
 
 class Dispatch(TypedDict):
@@ -40,6 +42,7 @@ class Dispatch(TypedDict):
     eval_set: str | None
     tiny: bool
     run_id: int
+    built_from: Configuration
     claims: list[str]
     results: Annotated[list[str], operator.add]
 
@@ -63,7 +66,14 @@ def fan_out(state: Dispatch) -> list[Send] | str:
     if not state["claims"]:
         return "finish_run"
     return [
-        Send("work_claim", Task(claim_id=claim_id, run_id=state["run_id"]))
+        Send(
+            "work_claim",
+            Task(
+                claim_id=claim_id,
+                run_id=state["run_id"],
+                built_from=state["built_from"],
+            ),
+        )
         for claim_id in state["claims"]
     ]
 
@@ -93,12 +103,8 @@ def build_dispatcher(
     def list_claims(state: Dispatch) -> dict[str, Any]:
         """Record the run in the backend with the claims it works: for a dispatch,
         the claims to work in the queue; for an evaluation, the copies the backend
-        makes of the set."""
-        run = {
-            "n": state["n"],
-            "model": main.model_name(),
-            "reasoning_effort": main.reasoning_effort(),
-        }
+        makes of the set. Its claim agents are built from the run's version."""
+        run: dict[str, Any] = {"n": state["n"]}
         if state["eval_set"] is None:
             path = "/api/runs/dispatches"
             run["claim_ids"] = claims_to_work(resuming)
@@ -109,15 +115,22 @@ def build_dispatcher(
             response = client.post(path, json=run)
         response.raise_for_status()
         opened = response.json()
-        return {"run_id": opened["run_id"], "claims": opened["claim_ids"]}
+        return {
+            "run_id": opened["run_id"],
+            "claims": opened["claim_ids"],
+            "built_from": main.configuration(opened["config_version"]),
+        }
 
     def work_claim(state: Task) -> dict[str, Any]:
         """Work one claim through the harness; a claim put back in the queue after an
         error is tried once more."""
         claim_id, run_id = state["claim_id"], state["run_id"]
-        result = harness.work_claim(claim_id, run_id, claim_model(claim_id))
+        built_from = state["built_from"]
+        result = harness.work_claim(claim_id, run_id, claim_model(claim_id), built_from)
         if harness.get_claim(claim_id)["status"] == "waiting":
-            result = harness.work_claim(claim_id, run_id, claim_model(claim_id))
+            result = harness.work_claim(
+                claim_id, run_id, claim_model(claim_id), built_from
+            )
         return {"results": [result]}
 
     retries = RetryPolicy(

@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy import select
 
-from backend import db, main
+from backend import agent_service, db
 from backend.tests.sign_in import as_
 
 
@@ -194,7 +194,7 @@ def test_sign_off_needs_a_handler_who_can(client, name):
 def test_a_sign_off_tells_the_agent_once_it_is_saved(client, monkeypatch):
     told = []
 
-    def agent_service(url, **_):
+    def post(url, **_):
         with db.engine().connect() as conn:
             status = conn.execute(
                 select(db.claims.c.status).where(db.claims.c.claim_id == "CLM-1001")
@@ -202,7 +202,7 @@ def test_a_sign_off_tells_the_agent_once_it_is_saved(client, monkeypatch):
         told.append((url, status))
 
     monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:8003")
-    monkeypatch.setattr(main.agent_service.httpx, "post", agent_service)
+    monkeypatch.setattr(agent_service.httpx, "post", post)
     start(client)
     decide(client, payout=1250)
     sign_off(client)

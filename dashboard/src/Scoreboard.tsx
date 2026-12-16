@@ -125,8 +125,8 @@ function Evaluations({
             <td>
               {setLabel(run)}
               <div className="muted">
-                {run.claim_ids.length} claims, N={run.n}, {run.model} (
-                {run.reasoning_effort})
+                Version {run.config_version}, {run.claim_ids.length} claims, N=
+                {run.n}, {run.model} ({run.reasoning_effort})
               </div>
             </td>
             <td>

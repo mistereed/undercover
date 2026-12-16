@@ -225,17 +225,16 @@ def test_steps_shorten_long_tool_results():
     assert main.steps(HumanMessage(content="hi")) == []
 
 
-def test_model_name(monkeypatch):
+def test_the_model_is_the_versions_at_its_reasoning_effort(api, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.delenv("MODEL_NAME", raising=False)
-    default = main.model()
-    assert default.model_name == "openai/gpt-6-luna"
-    assert default.reasoning_effort == "low"
-    assert main.reasoning_effort() == "low"
+    first = main.configuration(1)
+    assert main.model(first).model_name == "openai/gpt-6-luna"
+    assert main.model(first).reasoning_effort == "low"
+    assert main.model({**first, "reasoning_effort": "none"}).reasoning_effort == "none"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    assert main.model().model_name == "openrouter/free"
-    assert main.model().reasoning_effort is None
-    assert main.reasoning_effort() == "none"
+    free = main.configuration()
+    assert (free["model"], free["reasoning_effort"]) == ("openrouter/free", "default")
+    assert main.model(free).reasoning_effort is None
 
 
 def test_the_claim_agent_has_the_section_and_payout_tools_and_cannot_pay():

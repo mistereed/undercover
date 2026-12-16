@@ -27,7 +27,7 @@ BUSY = "A dispatch or an evaluation is already running."
 
 
 def default_model(_: str) -> None:
-    """Every claim agent uses the model from main.model(); tests put in stubs."""
+    """Every claim agent uses the model of its version; tests put in stubs."""
 
 
 claim_model: ClaimModel = default_model

@@ -9,6 +9,9 @@ import {
   evaluationRun,
   MEASURES,
   stubApi,
+  VERSION_1,
+  VERSION_2,
+  VERSION_2_DETAIL,
 } from "./testing";
 
 afterEach(() => {
@@ -34,12 +37,13 @@ it("shows the masthead and the queue", async () => {
   ).toBe("page");
 });
 
-it("routes to a claim and to the instructions", async () => {
+it("routes to a claim, the configuration and one of its versions", async () => {
   stubApi({
     "/api/me": DANA,
     "/api/claims": CLAIMS,
     "/api/claims/CLM-1003": claimDetail(),
-    "/api/instructions": { claim: "Decide claims." },
+    "/api/configurations": [VERSION_2, VERSION_1],
+    "/api/configurations/2": VERSION_2_DETAIL,
   });
   render(<App />);
   await screen.findByText("Maya Patel");
@@ -47,8 +51,16 @@ it("routes to a claim and to the instructions", async () => {
   expect(
     await screen.findByText("Broken wrist on a temple stair"),
   ).toBeDefined();
-  go("#/instructions");
-  expect(await screen.findByText("Decide claims.")).toBeDefined();
+  go("#/configuration");
+  expect(await screen.findByRole("table", { name: "Versions" })).toBeDefined();
+  expect(screen.queryByRole("link", { name: /instructions/i })).toBeNull();
+  const link = screen.getByRole("link", { name: "Configuration" });
+  expect(link.getAttribute("aria-current")).toBe("page");
+  go("#/configuration/2");
+  expect(
+    await screen.findByRole("heading", { name: "What changed from version 1" }),
+  ).toBeDefined();
+  expect(link.getAttribute("aria-current")).toBe("page");
 });
 
 it("routes to the scoreboard and to an evaluation", async () => {

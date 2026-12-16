@@ -69,9 +69,9 @@ function Evaluation({ detail }: Readonly<{ detail: EvaluationDetail }>) {
         </div>
         <p className="muted">
           {setLabel(run)}, {claims.length} claims, up to {run.n} claim agents at
-          once, on {run.model} ({run.reasoning_effort}). Started{" "}
-          {dateTime(run.started_at)}. A claim the agent didn't decide counts as
-          a referral.
+          once, on version {run.config_version}, {run.model} (
+          {run.reasoning_effort}). Started {dateTime(run.started_at)}. A claim
+          the agent didn't decide counts as a referral.
         </p>
         <dl className="figures">
           <div>

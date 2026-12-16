@@ -11,8 +11,6 @@ from backend.tests.sign_in import as_
 def evaluation(eval_set="evaluation", tiny=True, n=5):
     return {
         "n": n,
-        "model": "openai/gpt-6-luna",
-        "reasoning_effort": "low",
         "eval_set": eval_set,
         "tiny": tiny,
     }
@@ -122,7 +120,9 @@ def test_nobody_can_sign_off_a_copy(client):
 
 def test_the_measures_match_ones_worked_out_by_hand():
     def scored(agent, handler, cost=0.01, seconds=10.0):
-        return Scored(agent=agent, handler=handler, model_cost=cost, seconds=seconds)
+        return Scored(
+            agent=agent, handler=handler, model_cost=cost, seconds=seconds, grade=None
+        )
 
     claims = [
         scored(Answer("approve", 420), Answer("approve", 420)),  # right

@@ -28,6 +28,7 @@ class Scored:
     handler: Answer
     model_cost: float
     seconds: float
+    grade: float | None
 
 
 class Measures(BaseModel):
@@ -35,6 +36,7 @@ class Measures(BaseModel):
     accuracy: float
     cost_of_mistakes: float
     straight_through: float
+    grade: float | None
     model_cost_per_claim: float
     seconds_per_claim: float
     seconds: float
@@ -75,6 +77,37 @@ def mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
+def average_grade(grades: list[float | None]) -> float | None:
+    """The average of the grades given, or none when nothing was graded."""
+    given = [g for g in grades if g is not None]
+    return mean(given) if given else None
+
+
+class VersionScores(BaseModel):
+    """A version's scores on one labelled set: the averages over its runs."""
+
+    runs: int
+    decision_accuracy: float
+    accuracy: float
+    grade: float | None
+    cost_per_claim: float
+    seconds_per_claim: float
+
+
+def average_scores(runs: list[Measures]) -> VersionScores | None:
+    """Average a version's whole-set runs, or none when it has had none."""
+    if not runs:
+        return None
+    return VersionScores(
+        runs=len(runs),
+        decision_accuracy=mean([m.decision_accuracy for m in runs]),
+        accuracy=mean([m.accuracy for m in runs]),
+        grade=average_grade([m.grade for m in runs]),
+        cost_per_claim=mean([m.model_cost_per_claim for m in runs]),
+        seconds_per_claim=mean([m.seconds_per_claim for m in runs]),
+    )
+
+
 def measures(claims: list[Scored], seconds: float) -> Measures:
     """The measures for a whole evaluation, with the time it took."""
     return Measures(
@@ -84,6 +117,7 @@ def measures(claims: list[Scored], seconds: float) -> Measures:
         accuracy=mean([float(is_right(c.agent, c.handler)) for c in claims]),
         cost_of_mistakes=sum(mistake_cost(c.agent, c.handler) for c in claims),
         straight_through=mean([float(c.agent.decision != "refer") for c in claims]),
+        grade=average_grade([c.grade for c in claims]),
         model_cost_per_claim=mean([c.model_cost for c in claims]),
         seconds_per_claim=mean([c.seconds for c in claims]),
         seconds=seconds,

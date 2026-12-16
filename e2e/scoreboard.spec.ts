@@ -53,8 +53,6 @@ test("an evaluation shows on the scoreboard with its measures and opens to its c
   const opened = await request.post("/api/runs/evaluations", {
     data: {
       n: 5,
-      model: "openai/gpt-6-luna",
-      reasoning_effort: "low",
       eval_set: "evaluation",
       tiny: true,
     },

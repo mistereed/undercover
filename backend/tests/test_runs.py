@@ -7,12 +7,7 @@ from backend.tests.sign_in import as_
 
 
 def dispatch(claim_ids, n=3):
-    return {
-        "n": n,
-        "model": "openai/gpt-6-luna",
-        "reasoning_effort": "low",
-        "claim_ids": claim_ids,
-    }
+    return {"n": n, "claim_ids": claim_ids}
 
 
 def set_status(claim_id, **values):
@@ -98,10 +93,6 @@ def test_a_dispatch_needs_known_claims_and_n_from_1_to_25(client):
 
 def test_finishing_an_unknown_run_is_refused(client):
     assert client.post("/api/runs/99/finish").status_code == 404
-
-
-def test_the_instructions_are_the_claim_agents_only(client):
-    assert list(client.get("/api/instructions").json()) == ["claim"]
 
 
 def test_runs_left_running_before_a_time_are_stopped(client):

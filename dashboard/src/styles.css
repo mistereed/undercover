@@ -13,6 +13,10 @@
   --muted: light-dark(#4a5d6e, #a9bac4);
   --link: light-dark(#1d6b62, #6fd3c6);
   --rule: light-dark(#dde5e8, #17323c);
+  --added: light-dark(#d3efeb, #0b3f3a);
+  --added-ink: light-dark(#14594f, #7fe0d3);
+  --removed: light-dark(#f9dcdf, #4d1218);
+  --removed-ink: light-dark(#9c0e19, #ff9aa3);
   --decided: light-dark(var(--slate), #3b6577);
 
   color-scheme: light dark;
@@ -143,27 +147,32 @@ td.number {
   white-space: nowrap;
 }
 
-.state-waiting {
+.state-waiting,
+.tone-teal {
   background: var(--teal);
   color: var(--navy);
 }
 
-.state-in_progress {
+.state-in_progress,
+.tone-sand {
   background: var(--sand);
   color: var(--navy);
 }
 
-.state-awaiting_sign_off {
+.state-awaiting_sign_off,
+.tone-terracotta {
   background: var(--terracotta);
   color: var(--navy);
 }
 
-.state-decided {
+.state-decided,
+.tone-slate {
   background: var(--decided);
   color: #ffffff;
 }
 
 .state-needs_handler,
+.tone-crimson,
 .run-stopped {
   background: var(--crimson);
   color: #ffffff;
@@ -576,4 +585,95 @@ dialog::backdrop {
 .dialog-actions {
   justify-content: flex-end;
   margin-top: 1.25rem;
+}
+
+details {
+  margin-top: 1rem;
+}
+
+details > summary {
+  width: fit-content;
+  color: var(--link);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+details > pre {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border-radius: 8px;
+  background: var(--page);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.diff {
+  margin: 1rem 0 0;
+}
+
+.diff figcaption {
+  margin-bottom: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.diff-count.added {
+  color: var(--added-ink);
+}
+
+.diff-count.removed {
+  margin-left: 0.75rem;
+  color: var(--removed-ink);
+}
+
+.diff ol {
+  margin: 0;
+  padding: 0.5rem 0;
+  border-radius: 8px;
+  background: var(--page);
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.diff li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  min-height: 1.5em;
+  padding: 0.1rem 1rem 0.1rem 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff li.added {
+  background: var(--added);
+}
+
+.diff li.removed {
+  background: var(--removed);
+}
+
+.diff li.gap {
+  color: var(--muted);
+}
+
+.diff .mark {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+.added .mark {
+  color: var(--added-ink);
+}
+
+.removed .mark {
+  color: var(--removed-ink);
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

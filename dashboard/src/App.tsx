@@ -1,9 +1,9 @@
 import { signOut } from "./auth";
 import { ClaimPage } from "./ClaimPage";
+import { ConfigurationPage, VersionPage } from "./ConfigurationPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { useHandler } from "./handler";
 import { useHash } from "./hooks";
-import { Instructions } from "./Instructions";
 import { Queue } from "./Queue";
 import { Scoreboard } from "./Scoreboard";
 import { SettingsPage } from "./SettingsPage";
@@ -16,7 +16,10 @@ function Page({ hash }: Readonly<{ hash: string }>) {
   if (evaluation?.[1])
     return <EvaluationPage key={evaluation[1]} runId={evaluation[1]} />;
   if (hash === "#/scoreboard") return <Scoreboard />;
-  if (hash === "#/instructions") return <Instructions />;
+  const version = /^#\/configuration\/(\d+)$/.exec(hash);
+  if (version?.[1])
+    return <VersionPage key={version[1]} version={version[1]} />;
+  if (hash === "#/configuration") return <ConfigurationPage />;
   if (hash === "#/settings") return <SettingsPage />;
   return <Queue />;
 }
@@ -63,10 +66,12 @@ function ClaimsDesk() {
             Scoreboard
           </a>
           <a
-            href="#/instructions"
-            aria-current={hash === "#/instructions" ? "page" : undefined}
+            href="#/configuration"
+            aria-current={
+              hash.startsWith("#/configuration") ? "page" : undefined
+            }
           >
-            Agent instructions
+            Configuration
           </a>
           <a
             href="#/settings"

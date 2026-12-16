@@ -2,7 +2,12 @@ import { render } from "@testing-library/react";
 import { createElement } from "react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
-import type { Handler, SettingsInForce } from "./api";
+import type {
+  Handler,
+  SettingsInForce,
+  VersionDetail,
+  VersionSummary,
+} from "./api";
 import { HandlerContext } from "./handler";
 
 export function stubApi(routes: Record<string, unknown>) {
@@ -134,6 +139,8 @@ export function dispatchDetail(overrides: Record<string, unknown> = {}) {
       n: 3,
       model: "openai/gpt-6-luna",
       reasoning_effort: "low",
+      config_version: 2,
+      round_id: null,
       eval_set: null,
       tiny: null,
       status: "running",
@@ -183,6 +190,7 @@ export const MEASURES = {
   accuracy: 0.6,
   cost_of_mistakes: 1550,
   straight_through: 0.9,
+  grade: 1.42,
   model_cost_per_claim: 0.0123,
   seconds_per_claim: 41,
   seconds: 95,
@@ -195,6 +203,8 @@ export function evaluationRun(overrides: Record<string, unknown> = {}) {
     n: 5,
     model: "openai/gpt-6-luna",
     reasoning_effort: "low",
+    config_version: 2,
+    round_id: null,
     eval_set: "evaluation",
     tiny: true,
     status: "finished",
@@ -283,3 +293,50 @@ export function settingsInForce(
     ...overrides,
   };
 }
+
+export const VERSION_1: VersionSummary = {
+  version: 1,
+  instructions: "You work one claim.",
+  model: "openai/gpt-6-luna",
+  reasoning_effort: "low",
+  based_on: null,
+  reason: "The claim agent as it was before the improver.",
+  proposed_by: "Seeding",
+  approved_by: null,
+  created_at: "2026-12-16T15:00:00+00:00",
+  round_id: null,
+  state: "current",
+  held_out: null,
+};
+
+export const VERSION_2: VersionSummary = {
+  ...VERSION_1,
+  version: 2,
+  instructions: "You work one claim. Refer a claim with no receipts.",
+  reasoning_effort: "medium",
+  based_on: 1,
+  reason: "The agent approves claims with documents missing.",
+  proposed_by: "The improver in round 1",
+  approved_by: "Dana Whitfield",
+  round_id: 1,
+  state: "rolled_back",
+  held_out: {
+    runs: 2,
+    decision_accuracy: 0.8,
+    accuracy: 0.72,
+    grade: 1.42,
+    cost_per_claim: 0.0012,
+    seconds_per_claim: 38,
+  },
+};
+
+export const VERSION_2_DETAIL: VersionDetail = {
+  version: VERSION_2,
+  before: VERSION_1,
+  changes: [
+    { kind: "gap", text: "" },
+    { kind: "same", text: "Decide the claim." },
+    { kind: "removed", text: "Approve a covered claim." },
+    { kind: "added", text: "Refer a claim with no receipts." },
+  ],
+};

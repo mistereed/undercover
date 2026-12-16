@@ -393,15 +393,15 @@ The agent's service gains `start_round`, `decide_proposal` and `stop_round`.
 
 **Why now:** the judge and the improver both work with versions.
 
-- [ ] pytest: seeding makes configuration version 1 from `backend/instructions/claim.md`, with `openai/gpt-6-luna` at `low` and state `current`, and recipe version 1 from `backend/instructions/recipe.md`.
-- [ ] pytest: `open_dispatch` and `open_evaluation` record the current version on the run.
-- [ ] pytest: `get_agent_configuration` returns the instructions, model and effort only, with no scores.
-- [ ] pytest: a version's scores average only finished whole-set evaluations that rounds ran on it. A tiny one, a stopped one and one started on the Scoreboard are left out (worked out by hand in the test).
-- [ ] pytest: `get_version` returns the change from the version before as diff lines marked added, removed and same.
-- [ ] agent pytest, on a stub model: a dispatch builds its claim agents from the run's version, with the model and effort a stub records. The claim agent reads the version's instructions. A run with no reasoning effort records `default`.
-- [ ] agent pytest: `test_the_claim_agent_cant_read_the_scoreboard` checks that `agent/tools.py`, `graph.py`, `main.py`, `harness.py` and `dispatcher.py` name no evaluation, round, configuration-list or handler-decision route.
-- [ ] vitest: the Configuration page shows the current version's instructions, model and effort. It lists every version with its state and held-out scores ("No held-out runs yet" for version 1), and a version's diff in color. The Instructions link is gone from the navigation.
-- [ ] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
+- [x] pytest: seeding makes configuration version 1 from `backend/instructions/claim.md`, with `openai/gpt-6-luna` at `low` and state `current`, and recipe version 1 from `backend/instructions/recipe.md`.
+- [x] pytest: `open_dispatch` and `open_evaluation` record the current version on the run.
+- [x] pytest: `get_agent_configuration` returns the instructions, model and effort only, with no scores.
+- [x] pytest: a version's scores average only finished whole-set evaluations that rounds ran on it. A tiny one, a stopped one and one started on the Scoreboard are left out (worked out by hand in the test).
+- [x] pytest: `get_version` returns the change from the version before as diff lines marked added, removed and same.
+- [x] agent pytest, on a stub model: a dispatch builds its claim agents from the run's version, with the model and effort a stub records. The claim agent reads the version's instructions. A run with no reasoning effort records `default`.
+- [x] agent pytest: `test_the_claim_agent_cant_read_the_scoreboard` checks that `agent/tools.py`, `graph.py`, `main.py`, `harness.py` and `dispatcher.py` name no evaluation, round, configuration-list or handler-decision route.
+- [x] vitest: the Configuration page shows the current version's instructions, model and effort. It lists every version with its state and held-out scores ("No held-out runs yet" for version 1), and a version's diff in color. The Instructions link is gone from the navigation.
+- [x] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
 
 ## Phase 4: The judge
 

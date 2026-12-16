@@ -8,7 +8,7 @@ from agent.tests.conftest import only_waiting
 from agent.tests.test_harness import declines
 from backend import db
 
-DISPATCH = {"n": 1, "model": "stub", "reasoning_effort": "none", "claim_ids": []}
+DISPATCH = {"n": 1, "claim_ids": []}
 
 
 def test_a_start_answers_at_once_and_the_dispatch_works_the_claims(api, monkeypatch):
