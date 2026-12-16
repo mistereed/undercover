@@ -113,7 +113,7 @@ export function ConfigurationPage() {
         effort, kept in versions. Every dispatch uses the current version.
       </PageHeader>
       {failed && <NotResponding />}
-      {data === undefined && !failed && <Loading what="the versions" />}
+      {data === undefined && <Loading what="the versions" />}
       {current && (
         <section className="panel">
           <div className="claim-title">

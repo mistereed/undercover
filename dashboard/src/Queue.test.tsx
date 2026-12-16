@@ -69,3 +69,26 @@ it("shows loading at first", () => {
   render(<Queue />);
   expect(screen.getByText("Loading the queue…")).toBeDefined();
 });
+
+it("keeps its rows while a refresh is in flight, and when one fails", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const fetchMock = stubApi({
+    "/api/claims": CLAIMS,
+    "/api/dispatches/latest": dispatchDetail(),
+  });
+  render(<Queue />);
+  const table = await screen.findByRole("table", { name: "Claims queue" });
+  const before = table.textContent;
+
+  fetchMock.mockImplementation(() => new Promise<Response>(() => undefined));
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(screen.getByRole("table", { name: "Claims queue" })).toBe(table);
+  expect(table.textContent).toBe(before);
+  expect(screen.queryByText(/Loading/)).toBeNull();
+
+  fetchMock.mockRejectedValue(new Error("Failed to fetch"));
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
+  expect(table.textContent).toBe(before);
+  vi.useRealTimers();
+});

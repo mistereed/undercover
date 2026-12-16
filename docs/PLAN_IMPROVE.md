@@ -486,14 +486,14 @@ The agent's service gains `start_round`, `decide_proposal` and `stop_round`.
 
 **Why now:** every page exists, so they can be made consistent together.
 
-- [ ] Every page has the same `PageHeader` and spacing, and the navigation marks the current page.
-- [ ] Every table right-aligns numbers with their units. Every status is a `StatusBadge`, with a color and a word.
-- [ ] Every page has loading, empty and error states that say what to do next.
-- [ ] Every action that changes the agent or a setting confirms in `ConfirmDialog`. There's no `window.confirm` in `dashboard/`.
-- [ ] Refreshing every two seconds keeps the layout still. vitest checks that a page keeps its rows while a refresh is in flight.
-- [ ] Every existing vitest and e2e test passes, unchanged except for headings that moved into `PageHeader`.
-- [ ] Through the Playwright MCP server, against `npm run dev` with the e2e stand-ins or after the seed, each page looks right at 1440×900 in light and dark mode.
-- [ ] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
+- [x] Every page has the same `PageHeader` and spacing, and the navigation marks the current page.
+- [x] Every table right-aligns numbers with their units. Every status is a `StatusBadge`, with a color and a word.
+- [x] Every page has loading, empty and error states that say what to do next.
+- [x] Every action that changes the agent or a setting confirms in `ConfirmDialog`. There's no `window.confirm` in `dashboard/`.
+- [x] Refreshing every two seconds keeps the layout still. vitest checks that a page keeps its rows while a refresh is in flight.
+- [x] Every existing vitest and e2e test passes, unchanged except for headings that moved into `PageHeader`.
+- [x] In a browser driven by the project's own Playwright (the MCP server's was in use), against the e2e stand-ins, each page looks right at 1440×900 in light and dark mode.
+- [x] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
 
 ## Phase 8: The live runs, the design review and the documents
 

@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { SubmitEvent } from "react";
 import { postJson } from "./api";
 import type { EvalSet, EvaluationSummary } from "./api";
+import { Button } from "./Button";
+import { DataTable } from "./DataTable";
 import {
   cost,
   dateTime,
@@ -11,11 +13,13 @@ import {
   money,
   percent,
   reasonFor,
-  RUN_LABELS,
   setLabel,
 } from "./format";
 import { usePolling } from "./hooks";
+import { Alert, Empty, Loading, NotResponding } from "./Notice";
+import { PageHeader } from "./PageHeader";
 import { MOST_AT_ONCE } from "./RunPanel";
+import { RunLabel } from "./StateLabel";
 
 function StartEvaluation({ running }: Readonly<{ running: boolean }>) {
   const [evalSet, setEvalSet] = useState<EvalSet>("evaluation");
@@ -39,7 +43,7 @@ function StartEvaluation({ running }: Readonly<{ running: boolean }>) {
 
   return (
     <section className="panel">
-      <h2>Start an evaluation</h2>
+      <h3>Start an evaluation</h3>
       <p className="muted">
         The claim agents work copies of the claims, scored against the handlers'
         decisions. The queue stays as it is.
@@ -85,11 +89,11 @@ function StartEvaluation({ running }: Readonly<{ running: boolean }>) {
             }}
           />
         </label>
-        <button type="submit" disabled={sending || running}>
+        <Button type="submit" disabled={sending || running}>
           Start evaluation
-        </button>
+        </Button>
       </form>
-      {error && <p className="alert">{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </section>
   );
 }
@@ -97,57 +101,99 @@ function StartEvaluation({ running }: Readonly<{ running: boolean }>) {
 function Evaluations({
   evaluations,
 }: Readonly<{ evaluations: EvaluationSummary[] }>) {
-  if (evaluations.length === 0) return <p>No evaluations yet.</p>;
+  if (evaluations.length === 0)
+    return (
+      <Empty>
+        <strong>No evaluations yet.</strong> Start one above to see how often
+        the claim agent agrees with the handlers.
+      </Empty>
+    );
   return (
-    <table aria-label="Evaluations">
-      <thead>
-        <tr>
-          <th>Evaluation</th>
-          <th>Set</th>
-          <th>State</th>
-          <th className="number">Decision accuracy</th>
-          <th className="number">Accuracy</th>
-          <th className="number">Cost of mistakes</th>
-          <th className="number">Straight through</th>
-          <th className="number">Grade, 0 to 3</th>
-          <th className="number">Model cost per claim</th>
-          <th className="number">Time per claim</th>
-          <th className="number">Run time</th>
-        </tr>
-      </thead>
-      <tbody>
-        {evaluations.map(({ run, measures }) => (
-          <tr key={run.run_id}>
-            <td>
+    <DataTable
+      label="Evaluations"
+      rows={evaluations}
+      rowKey={(e) => e.run.run_id}
+      columns={[
+        {
+          head: "Evaluation",
+          width: "14.5%",
+          cell: ({ run }) => (
+            <>
               <a href={`#/evaluations/${String(run.run_id)}`}>
                 Evaluation {run.run_id}
               </a>
               <div className="muted">{dateTime(run.started_at)}</div>
-            </td>
-            <td>
-              {setLabel(run)}
+            </>
+          ),
+        },
+        {
+          head: "Set",
+          width: "18.5%",
+          cell: ({ run }) => (
+            <>
+              <div>{setLabel(run)}</div>
               <div className="muted">
                 Version {run.config_version}, {run.claim_ids.length} claims, N=
                 {run.n}, {run.model} ({run.reasoning_effort})
               </div>
-            </td>
-            <td>
-              <span className={`state run-${run.status}`}>
-                {RUN_LABELS[run.status]}
-              </span>
-            </td>
-            <td className="number">{percent(measures.decision_accuracy)}</td>
-            <td className="number">{percent(measures.accuracy)}</td>
-            <td className="number">{money(measures.cost_of_mistakes)}</td>
-            <td className="number">{percent(measures.straight_through)}</td>
-            <td className="number">{grade(measures.grade)}</td>
-            <td className="number">{cost(measures.model_cost_per_claim)}</td>
-            <td className="number">{duration(measures.seconds_per_claim)}</td>
-            <td className="number">{duration(measures.seconds)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+            </>
+          ),
+        },
+        {
+          head: "State",
+          width: "7%",
+          cell: ({ run }) => <RunLabel status={run.status} />,
+        },
+        {
+          head: "Decision accuracy",
+          number: true,
+          width: "7%",
+          cell: ({ measures }) => percent(measures.decision_accuracy),
+        },
+        {
+          head: "Accuracy",
+          number: true,
+          width: "7%",
+          cell: ({ measures }) => percent(measures.accuracy),
+        },
+        {
+          head: "Cost of mistakes",
+          number: true,
+          width: "8%",
+          cell: ({ measures }) => money(measures.cost_of_mistakes),
+        },
+        {
+          head: "Straight through",
+          number: true,
+          width: "7%",
+          cell: ({ measures }) => percent(measures.straight_through),
+        },
+        {
+          head: "Grade, 0 to 3",
+          number: true,
+          width: "6%",
+          cell: ({ measures }) => grade(measures.grade),
+        },
+        {
+          head: "Model cost per claim",
+          number: true,
+          width: "8%",
+          cell: ({ measures }) => cost(measures.model_cost_per_claim),
+        },
+        {
+          head: "Time per claim",
+          number: true,
+          width: "9%",
+          cell: ({ measures }) => duration(measures.seconds_per_claim),
+        },
+        {
+          head: "Run time",
+          number: true,
+          width: "8%",
+          cell: ({ measures }) => duration(measures.seconds),
+        },
+      ]}
+    />
   );
 }
 
@@ -160,11 +206,19 @@ export function Scoreboard() {
 
   return (
     <>
+      <PageHeader title="Scoreboard">
+        How often the claim agent agrees with our handlers, what each claim
+        costs and how long it takes.
+      </PageHeader>
+      {failed && <NotResponding />}
       <StartEvaluation running={running} />
       <section className="panel">
-        <h2>Scoreboard</h2>
-        {failed && <p className="alert">The backend isn't responding.</p>}
-        {data && <Evaluations evaluations={data} />}
+        <h3>Every evaluation</h3>
+        {data ? (
+          <Evaluations evaluations={data} />
+        ) : (
+          <Loading what="the evaluations" />
+        )}
       </section>
     </>
   );

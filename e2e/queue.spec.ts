@@ -90,7 +90,7 @@ test("a claim that fails twice is left for a handler", async ({
   }
   await page.goto("/");
   const queue = page.locator("section", {
-    has: page.getByRole("heading", { name: "Claims queue" }),
+    has: page.getByRole("heading", { name: "Every claim" }),
   });
   const row = queue.locator("tr", { hasText: "CLM-1024" });
   await expect(row.locator(".state")).toHaveText("Left for a handler");
@@ -99,7 +99,7 @@ test("a claim that fails twice is left for a handler", async ({
     "rgb(193, 18, 31)",
   );
   await row.getByRole("link", { name: "CLM-1024" }).click();
-  await expect(page.locator(".claim-title .state")).toHaveText(
+  await expect(page.locator(".page-title .state")).toHaveText(
     "Left for a handler",
   );
   await expect(

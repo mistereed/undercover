@@ -13,10 +13,12 @@
   --muted: light-dark(#4a5d6e, #a9bac4);
   --link: light-dark(#1d6b62, #6fd3c6);
   --rule: light-dark(#dde5e8, #17323c);
+  --field: light-dark(#7c8e99, #56717d);
   --added: light-dark(#d3efeb, #0b3f3a);
   --added-ink: light-dark(#14594f, #7fe0d3);
   --removed: light-dark(#f9dcdf, #4d1218);
   --removed-ink: light-dark(#9c0e19, #ff9aa3);
+  --miss: light-dark(#faecee, #2b0a0e);
   --decided: light-dark(var(--slate), #3b6577);
 
   color-scheme: light dark;
@@ -63,7 +65,7 @@ pre {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 1.5rem 1.5rem 1rem;
 }
@@ -93,7 +95,7 @@ nav a {
 main {
   display: grid;
   gap: 1rem;
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 0 1.5rem 2rem;
 }
@@ -110,6 +112,11 @@ table {
   border-collapse: collapse;
 }
 
+table.fixed {
+  table-layout: fixed;
+  min-width: 60rem;
+}
+
 th,
 td {
   padding: 0.55rem 0.75rem 0.55rem 0;
@@ -123,15 +130,29 @@ th {
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  vertical-align: bottom;
+}
+
+th:last-child,
+td:last-child {
+  padding-right: 0;
 }
 
 tbody tr + tr td {
   border-top: 1px solid var(--rule);
 }
 
+.nowrap,
+td.number {
+  white-space: nowrap;
+}
+
 .number {
   text-align: right;
-  white-space: nowrap;
+}
+
+.number + :not(.number) {
+  padding-left: 1rem;
 }
 
 td.number {
@@ -243,8 +264,9 @@ nav a[aria-current="page"] {
   margin-bottom: 0.25rem;
 }
 
-.claim-title h2 {
+.claim-title h3 {
   margin: 0;
+  font-size: 1.25rem;
 }
 
 .summary {
@@ -288,8 +310,12 @@ nav a[aria-current="page"] {
 }
 
 h3 {
-  margin-top: 1.25rem;
-  font-size: 1rem;
+  font-size: 1.1rem;
+}
+
+h4 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.95rem;
 }
 
 .document {
@@ -299,7 +325,7 @@ h3 {
   background: var(--page);
 }
 
-.document h4 {
+.document h5 {
   margin: 0 0 0.25rem;
   font-size: 0.9rem;
 }
@@ -347,7 +373,15 @@ input {
 }
 
 tr.miss td {
-  background: rgb(193 18 31 / 8%);
+  background: var(--miss);
+}
+
+tr.miss td:first-child {
+  box-shadow: -0.75rem 0 0 var(--miss);
+}
+
+tr.miss td:last-child {
+  box-shadow: 0.75rem 0 0 var(--miss);
 }
 
 .miss-label {
@@ -357,7 +391,8 @@ tr.miss td {
 
 select,
 input {
-  border: 1px solid var(--rule);
+  border: 1px solid var(--field);
+  accent-color: var(--teal);
   background: var(--panel);
   color: var(--ink);
 }
@@ -490,10 +525,6 @@ button.danger {
   font-size: 1.4rem;
 }
 
-.panel > h3:first-child {
-  margin-top: 0;
-}
-
 .halves {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
@@ -569,6 +600,27 @@ input:disabled {
   color: var(--muted);
 }
 
+.empty strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.loading {
+  min-height: 12rem;
+  margin: 0;
+}
+
+.offline {
+  position: fixed;
+  z-index: 2;
+  bottom: 1.5rem;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 3rem);
+  margin: 0;
+  transform: translateX(-50%);
+}
+
 dialog {
   width: min(34rem, calc(100vw - 3rem));
   padding: 1.5rem;
@@ -606,11 +658,13 @@ details > pre {
 }
 
 .table-scroll {
+  margin: 0 -0.75rem;
+  padding: 0 0.75rem;
   overflow-x: auto;
 }
 
 .diff {
-  margin: 1rem 0 0;
+  margin: 1rem 0;
 }
 
 .diff figcaption {
@@ -681,7 +735,7 @@ details > pre {
 textarea {
   font: inherit;
   padding: 0.6rem 0.8rem;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--field);
   border-radius: 8px;
   background: var(--panel);
   color: var(--ink);
@@ -761,6 +815,9 @@ textarea {
 .chart text {
   font-size: 12px;
   fill: var(--muted);
+  stroke: var(--panel);
+  stroke-width: 4px;
+  paint-order: stroke;
 }
 
 .grid-line {

@@ -336,7 +336,7 @@ export function SettingsPage() {
       <Appearance />
       {failed && <NotResponding />}
       {data === undefined ? (
-        !failed && <Loading what="the settings" />
+        <Loading what="the settings" />
       ) : (
         <>
           <BusinessSettings data={data} refresh={refresh} />

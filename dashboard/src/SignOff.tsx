@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { postJson } from "./api";
+import { Button } from "./Button";
 import { money, reasonFor } from "./format";
 import { useHandler } from "./handler";
+import { Alert } from "./Notice";
 
 export function SignOff({
   claimId,
@@ -26,23 +28,23 @@ export function SignOff({
 
   return (
     <section className="panel sign-off">
-      <h2>Sign-off needed</h2>
+      <h3>Sign-off needed</h3>
       <p>
-        The agent approved a payout of {money(payout)}, over the {money(limit)}
+        The agent approved a payout of {money(payout)}, over the {money(limit)}{" "}
         limit. The payment waits until a handler signs off, and then the agent
         pays it.
       </p>
       {handler.can_approve_over_limit ? (
-        <button type="button" disabled={sending} onClick={signOff}>
+        <Button disabled={sending} onClick={signOff}>
           Sign off {money(payout)}
-        </button>
+        </Button>
       ) : (
         <p className="muted">
           You can&apos;t sign this off. Only a handler who can sign off payouts
           over the limit can.
         </p>
       )}
-      {error && <p className="alert">{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </section>
   );
 }

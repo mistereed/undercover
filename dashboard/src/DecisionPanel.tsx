@@ -12,7 +12,7 @@ export function DecisionPanel({
 }>) {
   return (
     <section className="panel">
-      <h2>The agent's decision</h2>
+      <h3>The agent's decision</h3>
       <dl className="facts">
         <dt>Decision</dt>
         <dd>{decisionLabel(decision.decision)}</dd>

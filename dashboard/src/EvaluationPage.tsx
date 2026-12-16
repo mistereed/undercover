@@ -1,4 +1,5 @@
 import type { EvaluationClaim, EvaluationDetail } from "./api";
+import { DataTable } from "./DataTable";
 import {
   cost,
   dateTime,
@@ -7,12 +8,14 @@ import {
   grade,
   money,
   percent,
-  RUN_LABELS,
   setLabel,
   yesOrNo,
 } from "./format";
 import { usePolling } from "./hooks";
-import { StateLabel } from "./StateLabel";
+import { Loading, NotFound, NotResponding } from "./Notice";
+import { PageHeader } from "./PageHeader";
+import { RunLabel, StateLabel } from "./StateLabel";
+import { StatusBadge } from "./StatusBadge";
 
 function Answer({
   decision,
@@ -27,40 +30,99 @@ function Answer({
   );
 }
 
-function ClaimRow({ claim }: Readonly<{ claim: EvaluationClaim }>) {
+function Claims({ claims }: Readonly<{ claims: EvaluationClaim[] }>) {
   return (
-    <tr className={claim.right ? "" : "miss"}>
-      <td>
-        <a className="mono" href={`#/claims/${claim.claim_id}`}>
-          {claim.claim_id}
-        </a>
-        <div className="muted">{claim.customer_name}</div>
-      </td>
-      <td>
-        <StateLabel status={claim.status} />
-      </td>
-      <td>
-        <Answer
-          decision={claim.handler_decision}
-          payout={claim.handler_payout}
-        />
-      </td>
-      <td>
-        <Answer decision={claim.decision} payout={claim.payout} />
-      </td>
-      <td>
-        {claim.right ? "Right" : <span className="state miss-label">Miss</span>}
-      </td>
-      <td className="number">{money(claim.mistake_cost)}</td>
-      <td className="number">
-        {claim.letter && <strong>{claim.letter} </strong>}
-        {grade(claim.grade)}
-      </td>
-      <td>{yesOrNo(claim.same_grounds)}</td>
-      <td>{yesOrNo(claim.same_section)}</td>
-      <td className="number">{cost(claim.model_cost)}</td>
-      <td className="number">{duration(claim.seconds)}</td>
-    </tr>
+    <DataTable
+      label="Claims in this evaluation"
+      rows={claims}
+      rowKey={(claim) => claim.claim_id}
+      rowClass={(claim) => (claim.right ? "" : "miss")}
+      columns={[
+        {
+          head: "Copy",
+          width: "12%",
+          cell: (claim) => (
+            <>
+              <a className="mono" href={`#/claims/${claim.claim_id}`}>
+                {claim.claim_id}
+              </a>
+              <div className="muted">{claim.customer_name}</div>
+            </>
+          ),
+        },
+        {
+          head: "State",
+          width: "12.5%",
+          cell: (claim) => <StateLabel status={claim.status} />,
+        },
+        {
+          head: "Handler",
+          width: "9.5%",
+          cell: (claim) => (
+            <Answer
+              decision={claim.handler_decision}
+              payout={claim.handler_payout}
+            />
+          ),
+        },
+        {
+          head: "Agent",
+          width: "9.5%",
+          cell: (claim) => (
+            <Answer decision={claim.decision} payout={claim.payout} />
+          ),
+        },
+        {
+          head: "Result",
+          width: "6.5%",
+          cell: (claim) =>
+            claim.right ? (
+              "Right"
+            ) : (
+              <StatusBadge tone="miss-label">Miss</StatusBadge>
+            ),
+        },
+        {
+          head: "Mistake cost",
+          number: true,
+          width: "8%",
+          cell: (claim) => money(claim.mistake_cost),
+        },
+        {
+          head: "Grade",
+          number: true,
+          width: "8%",
+          cell: (claim) => (
+            <>
+              {claim.letter && <strong>{claim.letter} </strong>}
+              {grade(claim.grade)}
+            </>
+          ),
+        },
+        {
+          head: "Same grounds",
+          width: "8.5%",
+          cell: (claim) => yesOrNo(claim.same_grounds),
+        },
+        {
+          head: "Same section",
+          width: "8%",
+          cell: (claim) => yesOrNo(claim.same_section),
+        },
+        {
+          head: "Model cost",
+          number: true,
+          width: "8%",
+          cell: (claim) => cost(claim.model_cost),
+        },
+        {
+          head: "Time",
+          number: true,
+          width: "9.5%",
+          cell: (claim) => duration(claim.seconds),
+        },
+      ]}
+    />
   );
 }
 
@@ -68,13 +130,15 @@ function Evaluation({ detail }: Readonly<{ detail: EvaluationDetail }>) {
   const { run, measures, claims } = detail;
   return (
     <>
+      <PageHeader
+        title={`Evaluation ${String(run.run_id)}`}
+        status={<RunLabel status={run.status} />}
+      >
+        The claim agent&apos;s answers beside our handlers&apos;.{" "}
+        <a href="#/scoreboard">See every evaluation</a>
+      </PageHeader>
       <section className="panel">
-        <div className="claim-title">
-          <h2>Evaluation {run.run_id}</h2>
-          <span className={`state run-${run.status}`}>
-            {RUN_LABELS[run.status]}
-          </span>
-        </div>
+        <h3>How it did</h3>
         <p className="muted">
           {setLabel(run)}, {claims.length} claims, up to {run.n} claim agents at
           once, on version {run.config_version}, {run.model} (
@@ -124,29 +188,8 @@ function Evaluation({ detail }: Readonly<{ detail: EvaluationDetail }>) {
         </dl>
       </section>
       <section className="panel">
-        <h2>Claims</h2>
-        <table aria-label="Claims in this evaluation">
-          <thead>
-            <tr>
-              <th>Copy</th>
-              <th>State</th>
-              <th>Handler</th>
-              <th>Agent</th>
-              <th>Result</th>
-              <th className="number">Mistake cost</th>
-              <th className="number">Grade</th>
-              <th>Same grounds</th>
-              <th>Same section</th>
-              <th className="number">Model cost</th>
-              <th className="number">Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            {claims.map((claim) => (
-              <ClaimRow key={claim.claim_id} claim={claim} />
-            ))}
-          </tbody>
-        </table>
+        <h3>Claims</h3>
+        <Claims claims={claims} />
       </section>
     </>
   );
@@ -157,17 +200,24 @@ export function EvaluationPage({ runId }: Readonly<{ runId: string }>) {
     `/api/evaluations/${runId}`,
     2000,
   );
-  if (data === undefined) {
+  const name = `evaluation ${runId}`;
+  if (data === undefined)
     return (
-      <section className="panel">
-        <h2>Evaluation {runId}</h2>
-        <p className={failed ? "alert" : ""}>
-          {failed
-            ? `Couldn't load evaluation ${runId}.`
-            : "Loading the evaluation…"}
-        </p>
-      </section>
+      <>
+        <PageHeader title={`Evaluation ${runId}`}>
+          <a href="#/scoreboard">See every evaluation</a>
+        </PageHeader>
+        {failed ? (
+          <NotFound what={name}>Open it from the Scoreboard.</NotFound>
+        ) : (
+          <Loading what={name} />
+        )}
+      </>
     );
-  }
-  return <Evaluation detail={data} />;
+  return (
+    <>
+      {failed && <NotResponding />}
+      <Evaluation detail={data} />
+    </>
+  );
 }

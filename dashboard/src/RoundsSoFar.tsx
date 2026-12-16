@@ -81,6 +81,7 @@ export function Rounds({ rounds }: Readonly<{ rounds: Round[] }>) {
         columns={[
           {
             head: "Round",
+            nowrap: true,
             cell: (r) => (
               <>
                 Round {r.round_id}
@@ -128,7 +129,9 @@ export function Rounds({ rounds }: Readonly<{ rounds: Round[] }>) {
 
 export function Decisions({ rounds }: Readonly<{ rounds: Round[] }>) {
   const decisions = rounds.flatMap((round) =>
-    round.decisions.map((d) => ({ ...d, round: round.round_id })).reverse(),
+    round.decisions
+      .map((d, index) => ({ ...d, round: round.round_id, index }))
+      .reverse(),
   );
   return (
     <section className="panel">
@@ -142,9 +145,13 @@ export function Decisions({ rounds }: Readonly<{ rounds: Round[] }>) {
         <DataTable
           label="Approvals and rejections"
           rows={decisions}
-          rowKey={(d) => `${String(d.round)} ${d.at} ${d.proposal_reason}`}
+          rowKey={(d) => `${String(d.round)} ${String(d.index)}`}
           columns={[
-            { head: "Round", cell: (d) => `Round ${String(d.round)}` },
+            {
+              head: "Round",
+              nowrap: true,
+              cell: (d) => `Round ${String(d.round)}`,
+            },
             {
               head: "Proposal",
               cell: (d) => (
@@ -165,8 +172,8 @@ export function Decisions({ rounds }: Readonly<{ rounds: Round[] }>) {
                 </>
               ),
             },
-            { head: "Handler", cell: (d) => d.handler },
-            { head: "When", cell: (d) => dateTime(d.at) },
+            { head: "Handler", nowrap: true, cell: (d) => d.handler },
+            { head: "When", nowrap: true, cell: (d) => dateTime(d.at) },
           ]}
         />
       )}

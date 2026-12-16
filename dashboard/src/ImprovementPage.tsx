@@ -45,7 +45,7 @@ export function ImprovementPage() {
       </PageHeader>
       {failed && <NotResponding />}
       {data === undefined ? (
-        !failed && <Loading what="the rounds" />
+        <Loading what="the rounds" />
       ) : (
         <>
           <RoundPanel round={newest} refresh={refresh} />

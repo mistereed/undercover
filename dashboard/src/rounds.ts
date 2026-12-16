@@ -6,10 +6,10 @@ export const CLOSED: Stage[] = ["finished", "stopped"];
 export const STAGES: Record<Stage, { tone: Tone; label: string }> = {
   first_evaluations: { tone: "sand", label: "First evaluations" },
   improver_working: { tone: "sand", label: "Improver working" },
-  change_waiting: { tone: "terracotta", label: "Waiting for you" },
+  change_waiting: { tone: "terracotta", label: "Waiting for approval" },
   evaluations: { tone: "sand", label: "Evaluating" },
   verdict: { tone: "teal", label: "Verdict in" },
-  recipe_waiting: { tone: "terracotta", label: "Waiting for you" },
+  recipe_waiting: { tone: "terracotta", label: "Waiting for approval" },
   finished: { tone: "slate", label: "Finished" },
   stopped: { tone: "crimson", label: "Stopped" },
 };

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { SubmitEvent } from "react";
 import { signIn } from "./auth";
+import { Button } from "./Button";
 import { reasonFor } from "./format";
+import { Alert } from "./Notice";
 
 export function SignIn() {
   const [email, setEmail] = useState("");
@@ -53,15 +55,11 @@ export function SignIn() {
               }}
             />
           </label>
-          <button type="submit" disabled={sending}>
+          <Button type="submit" disabled={sending}>
             Sign in
-          </button>
+          </Button>
         </form>
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <Alert>{error}</Alert>}
       </section>
     </main>
   );

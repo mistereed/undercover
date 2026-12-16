@@ -1,4 +1,5 @@
 import { signOut } from "./auth";
+import { Button } from "./Button";
 import { ClaimPage } from "./ClaimPage";
 import { ConfigurationPage, VersionPage } from "./ConfigurationPage";
 import { EvaluationPage } from "./EvaluationPage";
@@ -33,9 +34,9 @@ function WhoIsSignedIn() {
       <span>
         {handler.name}, {handler.role}
       </span>
-      <button type="button" className="quiet" onClick={() => void signOut()}>
+      <Button kind="quiet" onClick={() => void signOut()}>
         Sign out
-      </button>
+      </Button>
     </p>
   );
 }

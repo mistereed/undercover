@@ -1,7 +1,10 @@
 import type { ClaimDetail } from "./api";
+import { DataTable } from "./DataTable";
 import { DecisionPanel } from "./DecisionPanel";
 import { date, decisionLabel, money, words } from "./format";
 import { usePolling } from "./hooks";
+import { Empty, Loading, NotFound, NotResponding } from "./Notice";
+import { PageHeader } from "./PageHeader";
 import { SignOff } from "./SignOff";
 import { StateLabel } from "./StateLabel";
 import { Steps } from "./Steps";
@@ -12,25 +15,32 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
     1000,
   );
 
-  if (detail === undefined) {
+  if (detail === undefined)
     return (
-      <section className="panel">
-        <h2>{claimId}</h2>
-        <p className={failed ? "alert" : ""}>
-          {failed ? `Couldn't load ${claimId}.` : "Loading the claim…"}
-        </p>
-      </section>
+      <>
+        <PageHeader title={<span className="mono">{claimId}</span>}>
+          <a href="#/">See the queue</a>
+        </PageHeader>
+        {failed ? (
+          <NotFound what={claimId}>Open it from the queue.</NotFound>
+        ) : (
+          <Loading what="the claim" />
+        )}
+      </>
     );
-  }
 
   const { claim, policy, customer, decision, payment } = detail;
   return (
     <>
+      <PageHeader
+        title={<span className="mono">{claim.claim_id}</span>}
+        status={<StateLabel status={detail.status} />}
+      >
+        One claim in full, with the agent&apos;s decision and its steps.{" "}
+        <a href="#/">See the queue</a>
+      </PageHeader>
+      {failed && <NotResponding />}
       <section className="panel">
-        <div className="claim-title">
-          <h2 className="mono">{claim.claim_id}</h2>
-          <StateLabel status={detail.status} />
-        </div>
         <p className="summary">{claim.summary}</p>
         <dl className="facts">
           <dt>Customer</dt>
@@ -78,30 +88,26 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
 
       <div className="columns">
         <section className="panel">
-          <h2>The customer's story</h2>
+          <h3>The customer's story</h3>
           <p>{claim.story}</p>
-          <table>
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Category</th>
-                <th className="number">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {claim.items.map((item) => (
-                <tr key={item.description}>
-                  <td>{item.description}</td>
-                  <td>{words(item.category)}</td>
-                  <td className="number">{money(item.amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <h3>Documents</h3>
+          <DataTable
+            label="Items claimed"
+            rows={claim.items}
+            rowKey={(item) => item.description}
+            columns={[
+              { head: "Item", cell: (item) => item.description },
+              { head: "Category", cell: (item) => words(item.category) },
+              {
+                head: "Amount",
+                number: true,
+                cell: (item) => money(item.amount),
+              },
+            ]}
+          />
+          <h4>Documents</h4>
           {claim.documents.map((doc) => (
             <div key={doc.name} className="document">
-              <h4>{doc.name}</h4>
+              <h5>{doc.name}</h5>
               <p>{doc.content}</p>
             </div>
           ))}
@@ -109,7 +115,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
 
         <div className="stack">
           <section className="panel">
-            <h2>Policy</h2>
+            <h3>Policy</h3>
             <dl className="facts">
               <dt>Policy</dt>
               <dd className="mono">{policy.policy_id}</dd>
@@ -136,11 +142,11 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
           </section>
 
           <section className="panel">
-            <h2>Earlier claims</h2>
+            <h3>Earlier claims</h3>
             {customer.previous_claims.length === 0 ? (
-              <p className="muted">
+              <Empty>
                 None. Customer since {date(customer.customer_since)}.
-              </p>
+              </Empty>
             ) : (
               <ul className="history">
                 {customer.previous_claims.map((earlier) => (

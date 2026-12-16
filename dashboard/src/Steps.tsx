@@ -1,5 +1,6 @@
 import type { Step } from "./api";
 import { time } from "./format";
+import { Empty } from "./Notice";
 
 const KIND_LABELS: Record<Step["kind"], string> = {
   message: "Agent",
@@ -10,9 +11,9 @@ const KIND_LABELS: Record<Step["kind"], string> = {
 export function Steps({ steps }: Readonly<{ steps: Step[] }>) {
   return (
     <section className="panel">
-      <h2>The agent's steps</h2>
+      <h3>The agent's steps</h3>
       {steps.length === 0 ? (
-        <p className="muted">The agent hasn't worked this claim yet.</p>
+        <Empty>The agent hasn't worked this claim yet.</Empty>
       ) : (
         <ol className="steps">
           {steps.map((step, index) => (

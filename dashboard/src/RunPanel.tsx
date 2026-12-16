@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { SubmitEvent } from "react";
 import { postJson } from "./api";
 import type { DispatchDetail, Run, RunSummary } from "./api";
+import { Button } from "./Button";
+import { DataTable } from "./DataTable";
 import {
   cost,
   dateTime,
@@ -9,10 +11,10 @@ import {
   duration,
   money,
   reasonFor,
-  RUN_LABELS,
 } from "./format";
 import { usePolling } from "./hooks";
-import { StateLabel } from "./StateLabel";
+import { Alert, Empty, Loading, NotResponding } from "./Notice";
+import { RunLabel, StateLabel } from "./StateLabel";
 
 function progress(run: Run): string {
   if (run.status === "running") return "The claim agents are working.";
@@ -24,7 +26,7 @@ function progress(run: Run): string {
 function Summary({ summary }: Readonly<{ summary: RunSummary }>) {
   return (
     <>
-      <h3>Summary</h3>
+      <h4>Summary</h4>
       <p>
         {summary.approved} approved, {summary.declined} declined,{" "}
         {summary.referred} referred.
@@ -53,11 +55,9 @@ function Dispatch({ detail }: Readonly<{ detail: DispatchDetail }>) {
   return (
     <>
       <p className="muted">
-        <span className={`state run-${run.status}`}>
-          {RUN_LABELS[run.status]}
-        </span>{" "}
-        Started {dateTime(run.started_at)} with up to {run.n} claim{" "}
-        {run.n === 1 ? "agent" : "agents"} at once. {progress(run)}
+        <RunLabel status={run.status} /> Started {dateTime(run.started_at)} with
+        up to {run.n} claim {run.n === 1 ? "agent" : "agents"} at once.{" "}
+        {progress(run)}
       </p>
       <dl className="figures">
         <div>
@@ -78,38 +78,45 @@ function Dispatch({ detail }: Readonly<{ detail: DispatchDetail }>) {
         </div>
       </dl>
       {claims.length === 0 ? (
-        <p>There were no claims to work.</p>
+        <Empty>There were no claims to work.</Empty>
       ) : (
-        <table aria-label="Claims in this dispatch">
-          <thead>
-            <tr>
-              <th>Claim</th>
-              <th>Customer</th>
-              <th>State</th>
-              <th>Decision</th>
-              <th className="number">Payout</th>
-            </tr>
-          </thead>
-          <tbody>
-            {claims.map((claim) => (
-              <tr key={claim.claim_id}>
-                <td>
-                  <a className="mono" href={`#/claims/${claim.claim_id}`}>
-                    {claim.claim_id}
-                  </a>
-                </td>
-                <td>{claim.customer_name}</td>
-                <td>
-                  <StateLabel status={claim.status} />
-                </td>
-                <td>{claim.decision ? decisionLabel(claim.decision) : ""}</td>
-                <td className="number">
-                  {claim.payout === null ? "" : money(claim.payout)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          label="Claims in this dispatch"
+          rows={claims}
+          rowKey={(claim) => claim.claim_id}
+          columns={[
+            {
+              head: "Claim",
+              width: "16%",
+              cell: (claim) => (
+                <a className="mono" href={`#/claims/${claim.claim_id}`}>
+                  {claim.claim_id}
+                </a>
+              ),
+            },
+            {
+              head: "Customer",
+              width: "28%",
+              cell: (claim) => claim.customer_name,
+            },
+            {
+              head: "State",
+              width: "24%",
+              cell: (claim) => <StateLabel status={claim.status} />,
+            },
+            {
+              head: "Decision",
+              width: "16%",
+              cell: (claim) => claim.decision && decisionLabel(claim.decision),
+            },
+            {
+              head: "Payout",
+              width: "16%",
+              number: true,
+              cell: (claim) => claim.payout !== null && money(claim.payout),
+            },
+          ]}
+        />
       )}
       {run.status !== "running" && <Summary summary={detail.summary} />}
     </>
@@ -152,11 +159,11 @@ function StartDispatch({ running }: Readonly<{ running: boolean }>) {
             }}
           />
         </label>
-        <button type="submit" disabled={sending || running}>
+        <Button type="submit" disabled={sending || running}>
           Start dispatch
-        </button>
+        </Button>
       </form>
-      {error && <p className="alert">{error}</p>}
+      {error && <Alert>{error}</Alert>}
     </>
   );
 }
@@ -169,10 +176,16 @@ export function RunPanel() {
 
   return (
     <section className="panel">
-      <h2>The latest dispatch</h2>
+      <h3>The latest dispatch</h3>
       <StartDispatch running={data?.run.status === "running"} />
-      {failed && <p className="alert">The backend isn't responding.</p>}
-      {data === null && <p>No dispatches yet.</p>}
+      {failed && <NotResponding />}
+      {data === undefined && <Loading what="the latest dispatch" />}
+      {data === null && (
+        <Empty>
+          <strong>No dispatches yet.</strong> Choose how many claim agents work
+          at once, then start one.
+        </Empty>
+      )}
       {data && <Dispatch detail={data} />}
     </section>
   );

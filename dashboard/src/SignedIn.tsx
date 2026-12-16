@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { getJson } from "./api";
 import type { Handler } from "./api";
 import { onSignInChange, signOut } from "./auth";
+import { Button } from "./Button";
 import { reasonFor } from "./format";
+import { Alert } from "./Notice";
 import { HandlerContext } from "./handler";
 import { SignIn } from "./SignIn";
 
@@ -43,13 +45,9 @@ function ForHandler({ children }: Readonly<{ children: ReactNode }>) {
         <h1>UnderCover</h1>
         {error ? (
           <>
-            <p className="alert" role="alert">
-              {error}
-            </p>
+            <Alert>{error}</Alert>
             <p>
-              <button type="button" onClick={() => void signOut()}>
-                Sign out
-              </button>
+              <Button onClick={() => void signOut()}>Sign out</Button>
             </p>
           </>
         ) : (
