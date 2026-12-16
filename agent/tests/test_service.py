@@ -22,21 +22,18 @@ def test_a_start_answers_at_once_and_the_dispatch_works_the_claims(api, monkeypa
     assert latest["run"]["n"] == 2
     assert latest["run"]["status"] == "finished"
     assert latest["summary"]["declined"] == 2
-    assert service.running.acquire(blocking=False)
-    service.running.release()
+    assert service.running.what == ""
 
 
 def test_a_second_start_is_refused_while_a_run_is_going(api):
-    service.running.acquire()
+    service.running.take("A dispatch is running.")
     try:
         with TestClient(service.app) as agent_service:
             response = agent_service.post("/dispatches", json={"n": 3})
     finally:
         service.running.release()
     assert response.status_code == 409
-    assert (
-        response.json()["detail"] == "A dispatch or an evaluation is already running."
-    )
+    assert response.json()["detail"] == "A dispatch is running."
 
 
 def test_n_must_be_from_1_to_25(api):

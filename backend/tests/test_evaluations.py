@@ -8,11 +8,12 @@ from backend.scoring import Answer, Scored
 from backend.tests.sign_in import as_
 
 
-def evaluation(eval_set="evaluation", tiny=True, n=5):
+def evaluation(eval_set="evaluation", tiny=True, n=5, round_id=None):
     return {
         "n": n,
         "eval_set": eval_set,
         "tiny": tiny,
+        "round_id": round_id,
     }
 
 

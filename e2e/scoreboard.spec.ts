@@ -55,6 +55,7 @@ test("an evaluation shows on the scoreboard with its measures and opens to its c
       n: 5,
       eval_set: "evaluation",
       tiny: true,
+      round_id: null,
     },
   });
   const { run_id } = (await opened.json()) as { run_id: number };

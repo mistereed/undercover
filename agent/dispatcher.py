@@ -10,7 +10,7 @@ the next dispatch finishes whatever a stopped one left in progress.
 """
 
 import operator
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -20,31 +20,38 @@ from langgraph.types import RetryPolicy, Send
 from agent import harness, main, tools
 from agent.graph import WAIT_AND_CARRY_ON
 from agent.harness import ClaimModel
-from agent.main import Configuration
+from agent.main import Run
 
 TRIES = 3
+ATTEMPTS = 2
 RETRY_DELAY = 5.0
 
 
 class Task(TypedDict):
-    """One claim for one claim agent, in its run, built from the run's version."""
+    """One claim for one claim agent, in its run."""
 
     claim_id: str
-    run_id: int
-    built_from: Configuration
+    run: Run
 
 
 class Dispatch(TypedDict):
     """What the dispatcher keeps for one dispatch or evaluation. An evaluation names
-    its labelled set, and whether it's the tiny five; a dispatch has no set."""
+    its labelled set, whether it's the tiny five, and the improver's round it's part
+    of, if any; a dispatch has no set."""
 
     n: int
     eval_set: str | None
     tiny: bool
-    run_id: int
-    built_from: Configuration
+    round_id: int | None
+    run: Run
     claims: list[str]
     results: Annotated[list[str], operator.add]
+    status: str
+
+
+def always() -> bool:
+    """Outside a round, nothing stops a claim from starting."""
+    return True
 
 
 def claims_to_work(resuming: Collection[str]) -> list[str]:
@@ -66,14 +73,7 @@ def fan_out(state: Dispatch) -> list[Send] | str:
     if not state["claims"]:
         return "finish_run"
     return [
-        Send(
-            "work_claim",
-            Task(
-                claim_id=claim_id,
-                run_id=state["run_id"],
-                built_from=state["built_from"],
-            ),
-        )
+        Send("work_claim", Task(claim_id=claim_id, run=state["run"]))
         for claim_id in state["claims"]
     ]
 
@@ -88,17 +88,20 @@ def leave_in_progress(state: Task) -> dict[str, Any]:
 
 
 def finish_run(state: Dispatch) -> dict[str, Any]:
-    """Mark the dispatch finished once every claim agent has finished."""
+    """Mark the dispatch finished once every claim agent has finished. The backend
+    marks it stopped instead when its round cut it short."""
     with tools.backend() as client:
-        client.post(f"/api/runs/{state['run_id']}/finish").raise_for_status()
-    return {}
+        response = client.post(f"/api/runs/{state['run']['run_id']}/finish")
+    response.raise_for_status()
+    return {"status": response.json()["status"]}
 
 
 def build_dispatcher(
-    claim_model: ClaimModel, resuming: Collection[str]
+    claim_model: ClaimModel, resuming: Collection[str], may_start: Callable[[], bool]
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     """Build the dispatcher's graph, with a model for each claim (None for the
-    default) and the claims the service is resuming."""
+    default), the claims the service is resuming, and a check made before each claim
+    that its round still lets one start."""
 
     def list_claims(state: Dispatch) -> dict[str, Any]:
         """Record the run in the backend with the claims it works: for a dispatch,
@@ -110,27 +113,35 @@ def build_dispatcher(
             run["claim_ids"] = claims_to_work(resuming)
         else:
             path = "/api/runs/evaluations"
-            run.update(eval_set=state["eval_set"], tiny=state["tiny"])
+            run.update(
+                eval_set=state["eval_set"],
+                tiny=state["tiny"],
+                round_id=state["round_id"],
+            )
         with tools.backend() as client:
             response = client.post(path, json=run)
         response.raise_for_status()
         opened = response.json()
         return {
-            "run_id": opened["run_id"],
+            "run": Run(
+                run_id=opened["run_id"],
+                round_id=opened["round_id"],
+                built_from=main.configuration(opened["config_version"]),
+            ),
             "claims": opened["claim_ids"],
-            "built_from": main.configuration(opened["config_version"]),
         }
 
     def work_claim(state: Task) -> dict[str, Any]:
         """Work one claim through the harness; a claim put back in the queue after an
         error is tried once more."""
-        claim_id, run_id = state["claim_id"], state["run_id"]
-        built_from = state["built_from"]
-        result = harness.work_claim(claim_id, run_id, claim_model(claim_id), built_from)
-        if harness.get_claim(claim_id)["status"] == "waiting":
-            result = harness.work_claim(
-                claim_id, run_id, claim_model(claim_id), built_from
-            )
+        claim_id, run = state["claim_id"], state["run"]
+        result = f"{claim_id}  not started: its round stopped or spent its limit"
+        for _ in range(ATTEMPTS):
+            if not may_start():
+                break
+            result = harness.work_claim(claim_id, run, claim_model(claim_id))
+            if harness.get_claim(claim_id)["status"] != "waiting":
+                break
         return {"results": [result]}
 
     retries = RetryPolicy(
@@ -162,8 +173,14 @@ def dispatch(
 ) -> list[str]:
     """Work every claim in progress and every waiting claim with up to n claim agents
     at once, and return a line on each."""
-    dispatcher = build_dispatcher(claim_model, resuming)
-    start = {"n": n, "eval_set": None, "tiny": False, "results": []}
+    dispatcher = build_dispatcher(claim_model, resuming, always)
+    start = {
+        "n": n,
+        "eval_set": None,
+        "tiny": False,
+        "round_id": None,
+        "results": [],
+    }
     return dispatcher.invoke(start, {"max_concurrency": n})["results"]
 
 
@@ -175,6 +192,35 @@ def evaluate(
 ) -> list[str]:
     """Work copies of a labelled set's claims, or of its tiny five, with up to n claim
     agents at once, and return a line on each. The backend scores them."""
-    dispatcher = build_dispatcher(claim_model, ())
-    start = {"n": n, "eval_set": eval_set, "tiny": tiny, "results": []}
+    dispatcher = build_dispatcher(claim_model, (), always)
+    start = {
+        "n": n,
+        "eval_set": eval_set,
+        "tiny": tiny,
+        "round_id": None,
+        "results": [],
+    }
     return dispatcher.invoke(start, {"max_concurrency": n})["results"]
+
+
+def evaluate_in_round(
+    round_id: int,
+    eval_set: str,
+    n: int,
+    claim_model: ClaimModel,
+    may_start: Callable[[], bool],
+) -> bool:
+    """Work copies of a whole labelled set for one of the improver's rounds, on the
+    version the round is at, and say whether every claim was worked."""
+    dispatcher = build_dispatcher(claim_model, (), may_start)
+    start = {
+        "n": n,
+        "eval_set": eval_set,
+        "tiny": False,
+        "round_id": round_id,
+        "results": [],
+    }
+    done = dispatcher.invoke(start, {"max_concurrency": n})
+    for line in done["results"]:
+        print(line, flush=True)
+    return done["status"] == "finished"

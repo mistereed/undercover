@@ -3,6 +3,7 @@
 from sqlalchemy import insert, update
 
 from backend import db
+from backend.settings import first_settings
 
 
 def add_version(version, state="under_test", **values):
@@ -32,6 +33,28 @@ def add_version(version, state="under_test", **values):
                 | values
             )
         )
+
+
+def add_round(**values):
+    """Add a round that is open, or has finished, and return its id."""
+    with db.engine().begin() as conn:
+        return conn.execute(
+            insert(db.rounds)
+            .values(
+                {
+                    "thread_id": "round-test",
+                    "recipe_version": 1,
+                    "base_version": 1,
+                    "settings": first_settings().model_dump_json(),
+                    "stage": "improver_working",
+                    "stage_at": db.now(),
+                    "started_by": "HND-01",
+                    "started_at": db.now(),
+                }
+                | values
+            )
+            .returning(db.rounds.c.round_id)
+        ).scalar_one()
 
 
 def set_run(run_id, **values):

@@ -12,7 +12,7 @@ from sqlalchemy import Connection, func, insert, select, update
 from backend import agent_service, db, judge
 from backend.auth import SignedIn
 from backend.claims import find_claim
-from backend.configurations import Version, current_version
+from backend.configurations import Version, current_version, find_version
 from backend.db import Conn, Reader
 from backend.settings import MOST_AT_ONCE
 
@@ -35,9 +35,12 @@ class Started(BaseModel):
 
 
 class NewEvaluation(BaseModel):
+    """An evaluation as it starts, with the improver's round it's part of, if any."""
+
     n: int = Field(ge=1, le=MOST_AT_ONCE)
     eval_set: EvalSet
     tiny: bool
+    round_id: int | None
 
 
 class NewEvaluationStart(BaseModel):
@@ -200,10 +203,25 @@ def make_copies(conn: Connection, run_id: int, eval_set: str, tiny: bool) -> lis
     return [c["claim_id"] for c in copies]
 
 
+def round_version(conn: Connection, round_id: int) -> Version:
+    """Return the version an open round evaluates: the one under test, or the current
+    one before it has any. Raise 409 once the round has finished or stopped."""
+    row = conn.execute(
+        select(db.rounds).where(db.rounds.c.round_id == round_id)
+    ).one_or_none()
+    if row is None or row.finished_at is not None:
+        raise HTTPException(409, f"Round {round_id} isn't open.")
+    return find_version(conn, row.version or row.base_version)
+
+
 @router.post("/api/runs/evaluations", operation_id="open_evaluation")
 def open_evaluation(new: NewEvaluation, conn: Conn) -> Run:
     """Record an evaluation as it starts and make the copies of the claims it works."""
-    version = current_version(conn)
+    version = (
+        current_version(conn)
+        if new.round_id is None
+        else round_version(conn, new.round_id)
+    )
     run_id = open_run(conn, version, kind="evaluation", **new.model_dump())
     add_run_claims(conn, run_id, make_copies(conn, run_id, new.eval_set, new.tiny))
     return find_run(conn, run_id)
@@ -255,14 +273,29 @@ def judge_cost(conn: Connection, run_id: int) -> float:
     return total or 0.0
 
 
+def was_cut_short(conn: Connection, run: Run) -> bool:
+    """Say whether a round's evaluation ended early: its round stopped, or spent its
+    limit with claims left that no claim agent started."""
+    if run.round_id is None:
+        return False
+    stopped = conn.execute(
+        select(db.rounds.c.finished_at).where(db.rounds.c.round_id == run.round_id)
+    ).scalar_one()
+    claims = run_claims(conn, run.run_id)
+    return stopped is not None or any(c.status == "waiting" for c in claims)
+
+
 @router.post("/api/runs/{run_id}/finish", operation_id="finish_run")
 def finish_run(run_id: int) -> Run:
-    """Mark a dispatch or evaluation finished once its claims are worked, and an
-    evaluation's are graded. No connection is held while the judge grades."""
+    """Mark a dispatch or evaluation finished once its claims are worked and an
+    evaluation's are graded, or stopped if its round cut it short."""
     with db.engine().begin() as conn:
         run = find_running(conn, run_id)
         worked_at = db.now()
-        to_grade = explanations(conn, run_id) if run.kind == "evaluation" else {}
+        cut_short = was_cut_short(conn, run)
+        graded = run.kind == "evaluation" and not cut_short
+        to_grade = explanations(conn, run_id) if graded else {}
+    # No connection is held while the judge grades.
     grades = judge.grade_all(to_grade)
     with db.engine().begin() as conn:
         find_running(conn, run_id)
@@ -277,7 +310,9 @@ def finish_run(run_id: int) -> Run:
         conn.execute(
             update(db.runs)
             .where(db.runs.c.run_id == run_id)
-            .values(status="finished", finished_at=worked_at)
+            .values(
+                status="stopped" if cut_short else "finished", finished_at=worked_at
+            )
         )
         return find_run(conn, run_id)
 

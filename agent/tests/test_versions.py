@@ -53,5 +53,6 @@ def test_the_claim_agent_cant_read_the_scoreboard():
         for route in ("/api/evaluations", "/rounds", "/api/recipes", "/api/handlers"):
             assert route not in source, f"{name} names {route}"
         assert "handler_decisions" not in source
+        assert "improver" not in re.findall(r"^(?:from|import) .*", source, re.M)
         reads = re.findall(r"/api/configurations[^\"]*", source)
         assert all(read.endswith("/agent") for read in reads), name

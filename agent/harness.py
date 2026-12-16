@@ -16,7 +16,7 @@ from langchain_core.language_models import BaseChatModel
 
 from agent import graph, main, tools
 from agent.graph import WAIT_AND_CARRY_ON
-from agent.main import Configuration
+from agent.main import Run
 
 REASON_LENGTH = 300
 
@@ -84,8 +84,7 @@ def carry_on_one(
     claim_id: str,
     llm: BaseChatModel | None = None,
     *,
-    run_id: int | None = None,
-    built_from: Configuration | None = None,
+    run: Run | None = None,
     only_after_sign_off: bool = False,
 ) -> str:
     """Carry on with a claim in its own thread, from where it got to."""
@@ -95,8 +94,7 @@ def carry_on_one(
             main.carry_on,
             claim_id,
             llm,
-            run_id=run_id,
-            built_from=built_from,
+            run=run,
             only_after_sign_off=only_after_sign_off,
         ),
     )
@@ -106,15 +104,14 @@ def start_one(
     claim_id: str,
     llm: BaseChatModel | None = None,
     *,
-    run_id: int | None = None,
-    built_from: Configuration | None = None,
+    run: Run | None = None,
 ) -> str:
     """Start a waiting claim with a fresh claim agent in a new thread."""
     thread_id = f"{claim_id}-{uuid4().hex[:8]}"
     return settle(
         claim_id,
         lambda: contextvars.Context().run(
-            main.run, claim_id, thread_id, llm, run_id=run_id, built_from=built_from
+            main.start, claim_id, thread_id, llm, run=run
         ),
     )
 
@@ -129,9 +126,8 @@ def clear_progress(claim_id: str) -> None:
 
 def work_claim(
     claim_id: str,
-    run_id: int | None,
+    run: Run | None,
     llm: BaseChatModel | None = None,
-    built_from: Configuration | None = None,
 ) -> str:
     """Work one claim in a run, or in none, with a claim agent built from the run's
     version or the current one: carry it on if it's in progress, start it if it's
@@ -139,9 +135,9 @@ def work_claim(
     to the dispatcher, with the claim's progress kept for it to carry on."""
     claim = get_claim(claim_id)
     if claim["status"] == "in_progress":
-        result = carry_on_one(claim_id, llm, run_id=run_id, built_from=built_from)
+        result = carry_on_one(claim_id, llm, run=run)
     elif claim["status"] == "waiting":
-        result = start_one(claim_id, llm, run_id=run_id, built_from=built_from)
+        result = start_one(claim_id, llm, run=run)
     else:
         return f"{claim_id}  skipped, already {claim['status']}"
     if claim["evaluation_id"] is not None:

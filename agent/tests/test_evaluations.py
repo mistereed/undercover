@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent import dispatcher, graph, harness, main, service
-from agent.tests.conftest import StubModel
+from agent.tests.conftest import StubModel, in_run
 from agent.tests.test_agent import stub
 from agent.tests.test_durable import stopped_after_reading_the_claim
 from agent.tests.test_harness import declines
@@ -62,12 +62,13 @@ def test_a_stopped_evaluation_shows_as_stopped_and_no_dispatch_carries_it_on(api
             "n": 5,
             "eval_set": "held_out",
             "tiny": True,
+            "round_id": None,
         },
     ).json()
     copy_id = run["claim_ids"][0]
     stopped = StubModel(messages=stopped_after_reading_the_claim(copy_id))
     with pytest.raises(KeyboardInterrupt):
-        harness.work_claim(copy_id, run["run_id"], stopped)
+        harness.work_claim(copy_id, in_run(run["run_id"]), stopped)
     api.post("/api/runs/stop", json={"started_before": "2999-01-01T00:00:00+00:00"})
     assert api.get("/api/evaluations").json()[0]["run"]["status"] == "stopped"
 
@@ -90,12 +91,11 @@ def test_the_service_starts_an_evaluation_at_once(api, monkeypatch):
         True,
         "finished",
     )
-    assert service.running.acquire(blocking=False)
-    service.running.release()
+    assert service.running.what == ""
 
 
 def test_an_evaluation_is_refused_while_a_run_is_going(api):
-    service.running.acquire()
+    service.running.take("A dispatch is running.")
     try:
         with TestClient(service.app) as agent_service:
             response = agent_service.post(

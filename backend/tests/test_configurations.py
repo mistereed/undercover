@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from backend.tests.test_evaluations import decide, evaluation
-from backend.tests.versions import add_version, set_run
+from backend.tests.versions import add_round, add_version, set_run
 
 INSTRUCTIONS = Path("backend/instructions")
 
@@ -83,6 +83,7 @@ def held_out_run(
 
 
 def test_a_versions_scores_are_the_averages_of_its_rounds_whole_set_runs(client):
+    add_round()
     held_out_run(client, 2)
     held_out_run(client, 6)
     expected = versions(client)[0]["held_out"]

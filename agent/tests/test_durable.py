@@ -79,7 +79,7 @@ def test_a_claim_that_fails_with_an_error_starts_afresh_in_a_new_thread(api):
 def test_a_claim_signed_off_while_the_agent_was_away_is_paid_by_the_next_dispatch(
     api,
 ):
-    main.run("CLM-1002", "t1", stub("CLM-1002", 1250, "Waiting for sign-off."))
+    main.start("CLM-1002", "t1", stub("CLM-1002", 1250, "Waiting for sign-off."))
     api.post("/api/claims/CLM-1002/sign-off", headers=as_("Dana"))
     assert api.get("/api/claims/CLM-1002").json()["status"] == "in_progress"
     only_waiting("CLM-1001", "CLM-1002")
@@ -95,7 +95,7 @@ def test_a_claim_signed_off_while_the_agent_was_away_is_paid_by_the_next_dispatc
 
 def test_the_service_resumes_a_claim_paused_for_sign_off(api, monkeypatch):
     monkeypatch.setattr(service, "claim_model", lambda _: no_model())
-    main.run("CLM-1002", "t1", stub("CLM-1002", 1250, "Waiting for sign-off."))
+    main.start("CLM-1002", "t1", stub("CLM-1002", 1250, "Waiting for sign-off."))
     api.post("/api/claims/CLM-1002/sign-off", headers=as_("Dana"))
     with TestClient(service.app) as agent_service:
         assert agent_service.get("/health").json() == {"status": "ok"}

@@ -144,6 +144,57 @@ payments = Table(
     Column("paid_at", Text, nullable=False),
 )
 
+rounds = Table(
+    "rounds",
+    metadata,
+    Column("round_id", Integer, primary_key=True, autoincrement=True),
+    Column("thread_id", Text, nullable=False),
+    Column("recipe_version", Integer, ForeignKey("recipes.version"), nullable=False),
+    Column(
+        "base_version",
+        Integer,
+        ForeignKey("configurations.version"),
+        nullable=False,
+    ),
+    Column("settings", Text, nullable=False),
+    Column("stage", Text, nullable=False),
+    Column("progress", Integer),
+    Column("stage_at", Text, nullable=False),
+    Column("proposal", Text),
+    Column("version", Integer, ForeignKey("configurations.version")),
+    Column("held_out_before", Text),
+    Column("held_out_after", Text),
+    Column("kept", Boolean),
+    Column("why", Text),
+    Column("note", Text),
+    Column("started_by", Text, ForeignKey("handlers.handler_id"), nullable=False),
+    Column("started_at", Text, nullable=False),
+    Column("finished_at", Text),
+)
+
+round_decisions = Table(
+    "round_decisions",
+    metadata,
+    Column("decision_id", Integer, primary_key=True, autoincrement=True),
+    Column("round_id", Integer, ForeignKey("rounds.round_id"), nullable=False),
+    Column("proposal", Text, nullable=False),
+    Column("approved", Boolean, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("handler_id", Text, ForeignKey("handlers.handler_id"), nullable=False),
+    Column("at", Text, nullable=False),
+)
+
+improver_calls = Table(
+    "improver_calls",
+    metadata,
+    Column("call_id", Integer, primary_key=True, autoincrement=True),
+    Column("round_id", Integer, ForeignKey("rounds.round_id"), nullable=False),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cost", Float, nullable=False),
+    Column("at", Text, nullable=False),
+)
+
 runs = Table(
     "runs",
     metadata,
@@ -158,7 +209,7 @@ runs = Table(
         ForeignKey("configurations.version"),
         nullable=False,
     ),
-    Column("round_id", Integer),
+    Column("round_id", Integer, ForeignKey("rounds.round_id")),
     Column("eval_set", Text),
     Column("tiny", Boolean),
     Column("status", Text, nullable=False),

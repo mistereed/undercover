@@ -439,25 +439,25 @@ The agent's service gains `start_round`, `decide_proposal` and `stop_round`.
 
 **Why now:** the page in Phase 6 shows what this records.
 
-- [ ] pytest, `backend/rounds.py`'s rule with measures worked out by hand:
+- [x] pytest, `backend/rounds.py`'s rule with measures worked out by hand:
   - a version kept on accuracy +0.12
   - one rolled back when cost per claim more than doubles (×2.1 against a tolerance of 1.0)
   - one rolled back for missing the grade's floor
   - one rolled back with no grade
   - one rolled back for no improvement beyond the noise
-- [ ] pytest: the improver's view has the wrong claims and the five least well explained, with the handler's reason and reference and the judge's checks. No held-out claim id, reason, decision or payout appears anywhere in its JSON.
-- [ ] pytest: a proposal recorded changes no version. An approval makes it `under_test`. A kept verdict makes it `current`, and a rolled-back one leaves the current version as it was.
-- [ ] pytest: an evaluation the round can't afford is refused with the estimate and what's left. The estimate for an untried model scales by the larger price ratio. A version the round can't afford is rolled back.
-- [ ] pytest: a stopped round refuses every write (409). Stopping before the verdict leaves the current version, and stopping after keeps the verdict. A round keeps its copy of the settings after they change.
-- [ ] agent pytest, on a stub improver model and a stub claim model, against the backend's test client:
+- [x] pytest: the improver's view has the wrong claims and the five least well explained, with the handler's reason and reference and the judge's checks. No held-out claim id, reason, decision or payout appears anywhere in its JSON.
+- [x] pytest: a proposal recorded changes no version. An approval makes it `under_test`. A kept verdict makes it `current`, and a rolled-back one leaves the current version as it was.
+- [x] pytest: an evaluation the round can't afford is refused with the estimate and what's left. The estimate for an untried model scales by the larger price ratio. A version the round can't afford is rolled back.
+- [x] pytest: a stopped round refuses every write (409). Stopping before the verdict leaves the current version, and stopping after keeps the verdict. A round keeps its copy of the settings after they change.
+- [x] agent pytest, on a stub improver model and a stub claim model, against the backend's test client:
   - a round runs the first evaluations (3 of 3), proposes, and waits
   - an approval runs 1 + 2 evaluations and gets a verdict
   - the recipe proposal waits, and its approval finishes the round
   - every evaluation records the version under test and `round_id`
-- [ ] agent pytest: a rejection's reason reaches the improver as its tool result, and it proposes again. A proposal of `anthropic/claude-x` goes back to the improver and never becomes waiting. An approval while a dispatch holds the lock is refused with "A dispatch is running.", and nothing is recorded.
-- [ ] agent pytest: once the round has spent its limit, no new claim starts in its evaluation, and the evaluation finishes `stopped`. A stopped round starts no more claims or model calls, and the lock is freed.
-- [ ] agent pytest: the improver's waiting checkpoint survives building a new service, and resumes. The improver's config has `parallel_tool_calls=False`, a model-call limit and the `round-<id>` session.
-- [ ] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
+- [x] agent pytest: a rejection's reason reaches the improver as its tool result, and it proposes again. A proposal of `anthropic/claude-x` goes back to the improver and never becomes waiting. An approval while a dispatch holds the lock is refused with "A dispatch is running.", and nothing is recorded.
+- [x] agent pytest: once the round has spent its limit, no new claim starts in its evaluation, and the evaluation finishes `stopped`. A stopped round starts no more claims or model calls, and the lock is freed.
+- [x] agent pytest: the improver's waiting checkpoint survives building a new service, and resumes. The improver's config has `parallel_tool_calls=False`, a model-call limit and the `round-<id>` session.
+- [x] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
 
 ## Phase 6: The Improvement page
 

@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
 from agent import main
-from agent.tests.conftest import StubModel
+from agent.tests.conftest import StubModel, in_run
 from agent.tests.test_agent import act, decision, stub
 from backend import db
 from backend.tests.sign_in import as_
@@ -45,7 +45,7 @@ def test_each_model_call_is_recorded_with_its_tokens_cost_and_run(api):
         ),
         priced(AIMessage(content="CLM-1001 declined."), 950, 10, 0.0019),
     ]
-    main.run("CLM-1001", "t1", StubModel(messages=iter(script)), run_id=run_id)
+    main.start("CLM-1001", "t1", StubModel(messages=iter(script)), run=in_run(run_id))
     calls = rows(db.model_calls, "CLM-1001")
     assert [
         (c["run_id"], c["input_tokens"], c["output_tokens"], c["cost"]) for c in calls
@@ -56,7 +56,7 @@ def test_each_model_call_is_recorded_with_its_tokens_cost_and_run(api):
 
 
 def test_a_reply_with_no_usage_is_recorded_at_no_cost(api):
-    main.run("CLM-1001", "t1", stub("CLM-1001", 420, "Approved."))
+    main.start("CLM-1001", "t1", stub("CLM-1001", 420, "Approved."))
     calls = rows(db.model_calls, "CLM-1001")
     assert len(calls) == 5
     assert {(c["run_id"], c["input_tokens"], c["cost"]) for c in calls} == {
@@ -65,7 +65,7 @@ def test_a_reply_with_no_usage_is_recorded_at_no_cost(api):
 
 
 def test_the_wait_for_a_sign_off_is_not_counted_as_work(api):
-    main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
+    main.start("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
     paused_at = datetime.now().astimezone()
     api.post("/api/claims/CLM-1002/sign-off", headers=as_("Dana"))
     main.carry_on("CLM-1002", StubModel(messages=iter([])))
@@ -84,11 +84,11 @@ def test_a_failed_attempt_still_records_its_work_and_calls(api):
         raise ValueError("The model broke.")
 
     with pytest.raises(Exception, match="model broke|StopIteration"):
-        main.run(
+        main.start(
             "CLM-1001",
             "t3",
             StubModel(messages=reads_the_claim_then_breaks()),
-            run_id=run_id,
+            run=in_run(run_id),
         )
     [work] = rows(db.claim_work, "CLM-1001")
     assert work["run_id"] == run_id

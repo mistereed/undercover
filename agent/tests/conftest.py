@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Iterator
 
 import pytest
@@ -5,7 +6,7 @@ from fastapi.testclient import TestClient
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from sqlalchemy import update
 
-from agent import dispatcher, graph, tools
+from agent import dispatcher, graph, main, service, tools
 from backend import db
 from backend.main import app
 from backend.seed import seed
@@ -40,6 +41,17 @@ def only_waiting(*claim_ids):
         )
 
 
+def in_run(run_id, round_id=None):
+    """A run on version 1, for a claim agent to work a claim in."""
+    built_from = main.Configuration(
+        version=1,
+        instructions="Work the claim.",
+        model="openai/gpt-6-luna",
+        reasoning_effort="low",
+    )
+    return main.Run(run_id=run_id, round_id=round_id, built_from=built_from)
+
+
 def call(name, args, call_id):
     return {"name": name, "args": args, "id": call_id}
 
@@ -53,4 +65,7 @@ def api(tmp_path, monkeypatch) -> Iterator[TestClient]:
     monkeypatch.setattr(dispatcher, "RETRY_DELAY", 0)
     graph.memory.cache_clear()
     yield TestClient(app)
+    for thread in threading.enumerate():
+        if thread.name == service.LEFTOVERS:
+            thread.join()
     graph.memory.cache_clear()

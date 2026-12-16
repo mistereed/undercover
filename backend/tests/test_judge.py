@@ -61,7 +61,7 @@ def evaluate(client, tiny=True, decided=5):
     """Open an evaluation, decide some of its claims and finish it."""
     run = client.post(
         "/api/runs/evaluations",
-        json={"n": 25, "eval_set": "evaluation", "tiny": tiny},
+        json={"n": 25, "eval_set": "evaluation", "tiny": tiny, "round_id": None},
     ).json()
     for claim_id in run["claim_ids"][:decided]:
         decide(client, claim_id)
@@ -148,7 +148,7 @@ def test_25_claims_are_graded_at_once(client, monkeypatch):
     asked = answers(monkeypatch, slow)
     run = client.post(
         "/api/runs/evaluations",
-        json={"n": 25, "eval_set": "evaluation", "tiny": False},
+        json={"n": 25, "eval_set": "evaluation", "tiny": False, "round_id": None},
     ).json()
     for claim_id in run["claim_ids"]:
         decide(client, claim_id)

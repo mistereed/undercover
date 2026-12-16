@@ -6,7 +6,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langfuse.langchain import CallbackHandler
 
 from agent import graph, harness, main, tools
-from agent.tests.conftest import FlakyModel, StubModel, call
+from agent.tests.conftest import FlakyModel, StubModel, call, in_run
 from backend.tests.sign_in import as_
 
 
@@ -66,7 +66,7 @@ def thread_state(claim_id, thread_id):
 
 
 def test_a_claim_under_the_limit_is_paid_by_the_pay_step(api):
-    reply = main.run(
+    reply = main.start(
         "CLM-1001", "t1", stub("CLM-1001", 420, "CLM-1001 approved, $420.00.")
     )
     assert reply == "CLM-1001 approved, $420.00."
@@ -85,7 +85,7 @@ def test_a_claim_under_the_limit_is_paid_by_the_pay_step(api):
 
 
 def test_an_approval_over_the_limit_waits_for_a_sign_off(api):
-    main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
+    main.start("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
     claim = api.get("/api/claims/CLM-1002").json()
     assert claim["status"] == "awaiting_sign_off"
     assert claim["payment"] is None
@@ -97,7 +97,7 @@ def test_an_approval_over_the_limit_waits_for_a_sign_off(api):
 
 
 def test_a_sign_off_resumes_the_thread_and_pays_once(api):
-    main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
+    main.start("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
     api.post("/api/claims/CLM-1002/sign-off", headers=as_("Dana"))
     main.carry_on("CLM-1002", StubModel(messages=iter([])))
     claim = api.get("/api/claims/CLM-1002").json()
@@ -115,7 +115,7 @@ def test_a_sign_off_resumes_the_thread_and_pays_once(api):
 
 
 def test_a_claim_still_waiting_for_its_sign_off_is_not_resumed(api):
-    main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
+    main.start("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
     assert main.carry_on("CLM-1002", StubModel(messages=iter([]))) is None
     assert api.get("/api/claims/CLM-1002").json()["status"] == "awaiting_sign_off"
 
@@ -126,7 +126,7 @@ def test_a_sign_off_before_the_pause_is_found_and_paid_without_a_pause(api):
         api.post("/api/claims/CLM-1002/sign-off", headers=as_("Dana"))
         yield AIMessage(content="Approved, waiting for sign-off.")
 
-    main.run("CLM-1002", "t3", StubModel(messages=script()))
+    main.start("CLM-1002", "t3", StubModel(messages=script()))
     claim = api.get("/api/claims/CLM-1002").json()
     assert claim["status"] == "decided"
     assert claim["payment"]["signed_off_by"] == "Dana Whitfield"
@@ -141,7 +141,7 @@ def test_a_decline_or_referral_ends_with_no_payment(api, verdict):
         act("record_decision", decision("CLM-1001", 0, verdict), "1"),
         AIMessage(content=f"CLM-1001 {verdict}."),
     ]
-    main.run("CLM-1001", "t4", StubModel(messages=iter(script)))
+    main.start("CLM-1001", "t4", StubModel(messages=iter(script)))
     claim = api.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "decided"
     assert claim["payment"] is None
@@ -153,7 +153,7 @@ def test_a_refusal_goes_back_to_the_model_which_corrects_it(api):
         act("record_decision", decision("CLM-1001", 0, "decline"), "2"),
         AIMessage(content="CLM-1001 declined."),
     ]
-    main.run("CLM-1001", "t5", StubModel(messages=iter(script)))
+    main.start("CLM-1001", "t5", StubModel(messages=iter(script)))
     assert "record_decision: Refused (422): A decline has a payout of $0" in texts(
         api, "CLM-1001"
     )
@@ -162,14 +162,14 @@ def test_a_refusal_goes_back_to_the_model_which_corrects_it(api):
 
 def test_a_model_call_that_fails_once_is_retried(api):
     flaky = FlakyModel(messages=iter(replies("CLM-1001", 420, "Approved.")))
-    assert main.run("CLM-1001", "t6", flaky) == "Approved."
+    assert main.start("CLM-1001", "t6", flaky) == "Approved."
     assert api.get("/api/claims/CLM-1001").json()["status"] == "decided"
 
 
 def test_run_raises_when_the_model_keeps_failing(api):
     flaky = FlakyModel(messages=iter([]), failures=graph.MODEL_RETRIES + 1)
     with pytest.raises(TimeoutError):
-        main.run("CLM-1001", "t7", flaky)
+        main.start("CLM-1001", "t7", flaky)
 
 
 def test_a_claim_agent_that_never_stops_is_cut_off_and_released(api):
@@ -184,7 +184,7 @@ def test_a_claim_agent_that_never_stops_is_cut_off_and_released(api):
 def test_run_needs_a_waiting_claim(api):
     api.post("/api/claims/CLM-1001/start", json={"thread_id": "t0"})
     with pytest.raises(Exception, match="409"):
-        main.run("CLM-1001", "t8", stub("CLM-1001", 420, "done"))
+        main.start("CLM-1001", "t8", stub("CLM-1001", 420, "done"))
 
 
 def test_the_graph_has_the_five_steps():
@@ -260,7 +260,7 @@ def test_the_claim_agent_works_out_the_payout_with_the_tool(api):
         act("record_decision", decision("CLM-1001", 420), "2"),
         AIMessage(content="CLM-1001 approved, $420.00."),
     ]
-    main.run("CLM-1001", "t9", StubModel(messages=iter(script)))
+    main.start("CLM-1001", "t9", StubModel(messages=iter(script)))
     claim = api.get("/api/claims/CLM-1001").json()
     results = [s["text"] for s in claim["steps"] if s["kind"] == "tool_result"]
     assert results[0].startswith('calculate_payout: {"calculation":')
@@ -275,7 +275,7 @@ def test_the_payout_tool_reports_an_unknown_policy(api):
 
 
 def test_claims_are_traced_in_a_langfuse_session_only_with_keys(monkeypatch):
-    assert not main.tracing("CLM-1001-abc")
+    assert not main.tracing("CLM-1001-abc", [])
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-test")
     config: dict[str, Any] = dict(main.thread("CLM-1001-abc"))
@@ -288,9 +288,11 @@ def test_claims_are_traced_in_a_langfuse_session_only_with_keys(monkeypatch):
 def test_a_claim_in_a_run_is_tagged_with_it_in_langfuse(monkeypatch):
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-test")
-    config: dict[str, Any] = dict(main.thread("CLM-1001-abc", 7))
+    config: dict[str, Any] = dict(main.thread("CLM-1001-abc", in_run(7)))
     assert config["metadata"] == {
         "langfuse_session_id": "CLM-1001-abc",
         "langfuse_tags": ["run-7"],
     }
     assert config["configurable"] == {"thread_id": "CLM-1001-abc", "run": 7}
+    in_round: dict[str, Any] = dict(main.thread("CLM-1101-E9-abc", in_run(9, 3)))
+    assert in_round["metadata"]["langfuse_tags"] == ["run-9", "round-3"]

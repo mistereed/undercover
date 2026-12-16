@@ -5,7 +5,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from backend import auth, claims, configurations, evaluations, runs, settings
+from backend import (
+    auth,
+    claims,
+    configurations,
+    evaluations,
+    round_results,
+    rounds,
+    runs,
+    settings,
+)
 from backend.seed import seed_if_missing
 
 
@@ -16,7 +25,16 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
-for part in (auth, settings, configurations, claims, runs, evaluations):
+for part in (
+    auth,
+    settings,
+    configurations,
+    claims,
+    runs,
+    evaluations,
+    rounds,
+    round_results,
+):
     app.include_router(part.router)
 
 
