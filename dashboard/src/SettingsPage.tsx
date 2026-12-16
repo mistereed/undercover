@@ -20,6 +20,7 @@ import {
   shown,
   TOLERANCE,
   typed,
+  boxed,
   UNIT_LABELS,
   untyped,
   valuesOf,
@@ -59,7 +60,7 @@ function Setting({ field, form }: Readonly<{ field: Field; form: Form }>) {
             step={field.step}
             required
             disabled={!form.editable}
-            value={form.drafts[field.name] ?? typed(field, value)}
+            value={form.drafts[field.name] ?? boxed(field, value)}
             onChange={(e) => {
               form.edit(field.name, e.target.value);
             }}

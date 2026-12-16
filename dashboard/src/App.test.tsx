@@ -51,6 +51,9 @@ it("routes to a claim, the configuration and one of its versions", async () => {
   expect(
     await screen.findByText("Broken wrist on a temple stair"),
   ).toBeDefined();
+  expect(
+    screen.getByRole("link", { name: "Queue" }).getAttribute("aria-current"),
+  ).toBe("page");
   go("#/configuration");
   expect(await screen.findByRole("table", { name: "Versions" })).toBeDefined();
   expect(screen.queryByRole("link", { name: /instructions/i })).toBeNull();

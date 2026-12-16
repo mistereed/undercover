@@ -43,7 +43,7 @@ it("lists the evaluations newest first with every measure and its unit", async (
   );
   expect(within(newer).getByText("52%")).toBeDefined();
   expect(within(newer).getByText("$4,250.50")).toBeDefined();
-  expect(within(newer).getByText("Not graded")).toBeDefined();
+  expect(within(newer).getByText("–")).toBeDefined();
   expect(
     within(older)
       .getByRole("link", { name: "Evaluation 4" })
@@ -51,7 +51,7 @@ it("lists the evaluations newest first with every measure and its unit", async (
   ).toBe("#/evaluations/4");
   expect(within(older).getByText("Evaluation set, tiny five")).toBeDefined();
   expect(
-    within(older).getByText(/2 claims, N=5, openai\/gpt-6-luna/),
+    within(older).getByText(/2 claims, 5 at once, openai\/gpt-6-luna/),
   ).toBeDefined();
   for (const text of [
     "80%",

@@ -80,15 +80,25 @@ it("keeps its rows while a refresh is in flight, and when one fails", async () =
   const table = await screen.findByRole("table", { name: "Claims queue" });
   const before = table.textContent;
 
-  fetchMock.mockImplementation(() => new Promise<Response>(() => undefined));
-  await vi.advanceTimersByTimeAsync(2500);
+  const fails: (() => void)[] = [];
+  fetchMock.mockImplementation(
+    () =>
+      new Promise<Response>((_, reject) => {
+        fails.push(() => {
+          reject(new Error("Failed to fetch"));
+        });
+      }),
+  );
+  await vi.advanceTimersByTimeAsync(6500);
+  expect(fails).toHaveLength(2);
   expect(screen.getByRole("table", { name: "Claims queue" })).toBe(table);
   expect(table.textContent).toBe(before);
   expect(screen.queryByText(/Loading/)).toBeNull();
 
-  fetchMock.mockRejectedValue(new Error("Failed to fetch"));
-  await vi.advanceTimersByTimeAsync(2500);
-  expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
+  fails.forEach((fail) => {
+    fail();
+  });
+  expect(await screen.findAllByRole("alert")).not.toHaveLength(0);
   expect(table.textContent).toBe(before);
   vi.useRealTimers();
 });

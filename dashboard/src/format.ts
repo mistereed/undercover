@@ -43,7 +43,7 @@ export const RUN_LABELS: Record<RunStatus, string> = {
 const fineDollars = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
-  minimumFractionDigits: 2,
+  minimumFractionDigits: 4,
   maximumFractionDigits: 4,
 });
 

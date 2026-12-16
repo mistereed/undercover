@@ -24,7 +24,7 @@ export function VersionBadge({ state }: Readonly<{ state: Version["state"] }>) {
 
 function approval(version: Version): string {
   return version.approved_by
-    ? `Approved by ${version.approved_by}, ${dateTime(version.created_at)}`
+    ? `By ${version.approved_by}, ${dateTime(version.created_at)}`
     : dateTime(version.created_at);
 }
 
@@ -37,7 +37,7 @@ function About({ version }: Readonly<{ version: Version }>) {
       <dd>{version.reason}</dd>
       <dt>Proposed by</dt>
       <dd>{version.proposed_by}</dd>
-      <dt>When</dt>
+      <dt>{version.approved_by ? "Approved" : "Made"}</dt>
       <dd>{approval(version)}</dd>
     </dl>
   );

@@ -83,7 +83,7 @@ it("shows the decision, the payment and the steps", async () => {
   expect(screen.getByText(OVER_LIMIT_DECISION.reason)).toBeDefined();
   expect(screen.getByText(/signed off by Dana Whitfield/)).toBeDefined();
   expect(screen.getByText('get_claim {"claim_id": "CLM-1003"}')).toBeDefined();
-  expect(screen.getByText("Tool call")).toBeDefined();
+  expect(screen.getByText("Action")).toBeDefined();
   expect(screen.getByText(/Lost suitcase/)).toBeDefined();
   expect(screen.queryByText("Sign-off needed")).toBeNull();
 });

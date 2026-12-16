@@ -19,7 +19,7 @@ it("shows every setting with who last changed it, and the models allowed", async
   renderAs(DANA, <SettingsPage />);
   await screen.findByText("Approval limit", { selector: "h3" });
   const values = {
-    "Approval limit": "1000",
+    "Approval limit": "1000.00",
     "Lowest accuracy": "60",
     "Lowest grade": "1",
     "Accuracy noise": "10",
@@ -30,7 +30,7 @@ it("shows every setting with who last changed it, and the models allowed", async
     "Grade tolerance": "0.15",
     "Cost per claim tolerance": "100",
     "Time per claim tolerance": "25",
-    "Spending limit for each round": "0.5",
+    "Spending limit for each round": "0.50",
     "Claim agents at once": "25",
   };
   const shown = Object.keys(values).map((label) => [label, input(label).value]);
@@ -103,7 +103,7 @@ it("keeps the dialog open with the reason when a change is refused", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-  expect(input("Approval limit").value).toBe("1000");
+  expect(input("Approval limit").value).toBe("1000.00");
 });
 
 it("shows the values with the reason to a handler who can't change them", async () => {

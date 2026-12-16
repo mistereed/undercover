@@ -22,11 +22,15 @@ export function DiffView({
   if (lines.length === 0) return <Empty>The text is the same as before.</Empty>;
   const count = (kind: DiffLine["kind"]) =>
     lines.filter((line) => line.kind === kind).length;
+  const lineCount = (kind: DiffLine["kind"]) =>
+    count(kind) === 1 ? "1 line" : `${String(count(kind))} lines`;
   return (
     <figure className="diff" aria-label={label}>
       <figcaption>
-        <span className="diff-count added">{count("added")} added</span>{" "}
-        <span className="diff-count removed">{count("removed")} removed</span>
+        <span className="diff-count added">{lineCount("added")} added</span>{" "}
+        <span className="diff-count removed">
+          {lineCount("removed")} removed
+        </span>
       </figcaption>
       <ol>
         {lines.map((line, index) => (

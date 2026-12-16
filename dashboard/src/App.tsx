@@ -54,7 +54,11 @@ function ClaimsDesk() {
         <nav aria-label="Main">
           <a
             href="#/"
-            aria-current={hash === "" || hash === "#/" ? "page" : undefined}
+            aria-current={
+              hash === "" || hash === "#/" || hash.startsWith("#/claims/")
+                ? "page"
+                : undefined
+            }
           >
             Queue
           </a>

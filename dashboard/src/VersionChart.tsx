@@ -35,7 +35,7 @@ function measuresFor(objectives: Objectives): Measure[] {
       shown: (v) => (v === null ? "" : percent(v)),
     },
     {
-      title: "Held-out grade, 0 to 3",
+      title: "Held-out grade, of 3",
       most: 3,
       ticks: [0, 1, 2, 3],
       floor: objectives.grade,
@@ -96,7 +96,7 @@ function Chart({
           <text
             className="floor-label"
             x={WIDTH - RIGHT}
-            y={y(measure.floor) + 15}
+            y={y(measure.floor) - 6}
           >
             Objective {measure.shown(measure.floor)}
           </text>
@@ -137,7 +137,11 @@ function Chart({
                 cy={cy}
                 r={MARK}
               />
-              <text className="value-label" x={cx} y={cy - 12}>
+              <text
+                className="value-label"
+                x={cx}
+                y={cy - 12 < TOP + 12 ? cy + 22 : cy - 12}
+              >
                 {measure.shown(value)}
               </text>
             </g>

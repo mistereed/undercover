@@ -49,9 +49,9 @@ it("shows a version's change in color, with the model before and after", async (
     "added",
   ]);
   expect(lines[3].textContent).toContain("Refer a claim with no receipts.");
-  expect(within(diff).getByText("1 added")).toBeDefined();
+  expect(within(diff).getByText("1 line added")).toBeDefined();
   expect(screen.getByText("openai/gpt-6-luna, low effort")).toBeDefined();
-  expect(screen.getByText(/^Approved by Dana Whitfield/)).toBeDefined();
+  expect(screen.getByText(/^By Dana Whitfield/)).toBeDefined();
 });
 
 it("says there's nothing to compare the first version with", async () => {

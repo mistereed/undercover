@@ -62,8 +62,9 @@ reason and the policy section it rests on. A payout over the approval limit wait
 a handler, which the platform takes care of.
 
 A handler reads every change and every new recipe before it takes effect, so give a \
-reason that says what you saw and why this should help. When one is rejected, use the \
-handler's reason to propose something better.
+reason that says what you saw and why this should help, in a few plain sentences \
+without Markdown. When one is rejected, use the handler's reason to propose something \
+better.
 
 Follow your recipe. It's yours, and you may improve it once a round.
 

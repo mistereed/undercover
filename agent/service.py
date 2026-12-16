@@ -31,7 +31,10 @@ log = logging.getLogger(__name__)
 
 MOST_AT_ONCE = 25
 BACKEND_WAIT_SECONDS = 60
-ERROR_LENGTH = 300
+FAILED = (
+    "Something went wrong while the improver was working, so the round stopped. Start "
+    "a round to try again, and tell IT if it happens twice."
+)
 LEFTOVERS = "stop-leftover-runs"
 
 
@@ -166,11 +169,10 @@ def work_round(work: RoundWork, stretch: Callable[[], None]) -> None:
         stretch()
     except RoundClosedError:
         improver.clear_progress(work)
-    except Exception as error:
+    except Exception:
         log.exception("Round %s failed", work["round_id"])
-        note = f"The improver failed: {type(error).__name__}: {error}"[:ERROR_LENGTH]
         with suppress(RoundClosedError):
-            improver_api.finish_round(work["round_id"], stopped=True, note=note)
+            improver_api.finish_round(work["round_id"], stopped=True, note=FAILED)
         improver.clear_progress(work)
     finally:
         running.release()

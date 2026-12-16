@@ -291,7 +291,7 @@ def test_a_round_whose_improver_fails_is_stopped_with_the_reason(api, play):
     post("/rounds", DANA)
     found = get_round(api)
     assert found["stage"] == "stopped"
-    assert found["note"].startswith("The improver failed: ")
+    assert found["note"].startswith("Something went wrong")
     assert service.running.what == ""
 
 

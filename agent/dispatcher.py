@@ -11,11 +11,11 @@ the next dispatch finishes whatever a stopped one left in progress.
 
 import operator
 from collections.abc import Callable, Collection
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import RetryPolicy, Send
+from langgraph.types import Command, RetryPolicy, Send
 
 from agent import harness, main, tools
 from agent.graph import WAIT_AND_CARRY_ON
@@ -78,13 +78,12 @@ def fan_out(state: Dispatch) -> list[Send] | str:
     ]
 
 
-def leave_in_progress(state: Task) -> dict[str, Any]:
+def leave_in_progress(state: Task) -> Command[Literal["finish_run"]]:
     """When a claim is still hitting rate limits or timeouts after its waits, leave
     it in progress for the next dispatch, and let the dispatch go on."""
     note = "still in progress after repeated rate limits or timeouts"
-    return {
-        "results": [f"{state['claim_id']}  {note}; the next dispatch carries it on"]
-    }
+    line = f"{state['claim_id']}  {note}; the next dispatch carries it on"
+    return Command(update={"results": [line]}, goto="finish_run")
 
 
 def finish_run(state: Dispatch) -> dict[str, Any]:

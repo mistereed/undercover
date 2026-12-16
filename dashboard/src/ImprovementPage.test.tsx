@@ -74,7 +74,7 @@ it.each([
   [
     aRound({ stage: "change_waiting" }),
     /has proposed a change/,
-    "Change waiting for approval",
+    "Change approval",
   ],
   [
     aRound({ version: 2 }),
@@ -95,7 +95,7 @@ it.each([
   [
     aTriedRound({ stage: "recipe_waiting" }),
     /has proposed a new recipe/,
-    "Recipe waiting for approval",
+    "Recipe approval",
   ],
   [
     aTriedRound({ stage: "finished", kept: false, why: "It missed" }),
@@ -110,6 +110,11 @@ it.each([
   [
     aRound({ stage: "stopped", note: "Dana Whitfield stopped it" }),
     "Dana Whitfield stopped it. Version 1 stays the current version.",
+    "Stopped",
+  ],
+  [
+    aRound({ stage: "stopped", note: "Something went wrong." }),
+    /^Something went wrong\. Version 1 stays the current version\.$/,
     "Stopped",
   ],
   [
@@ -268,7 +273,7 @@ it("charts the accuracy and the grade of each version tried", async () => {
     "Version 1: 68%, Current",
     "Version 2: 72%, Rolled back",
   ]);
-  const grades = screen.getByRole("group", { name: "Held-out grade, 0 to 3" });
+  const grades = screen.getByRole("group", { name: "Held-out grade, of 3" });
   expect(points(grades)).toEqual([
     "Version 1: 1.50, Current",
     "Version 2: 1.42, Rolled back",

@@ -17,10 +17,10 @@ export const STAGES: Record<Stage, { tone: Tone; label: string }> = {
 export const STEPS = [
   "First evaluations",
   "Improver working",
-  "Change waiting for approval",
+  "Change approval",
   "Evaluations",
   "Verdict",
-  "Recipe waiting for approval",
+  "Recipe approval",
   "Finished",
 ];
 
@@ -41,6 +41,10 @@ export function stepOf(round: Round): number {
   if (round.stage !== "improver_working" || round.version === null)
     return STEP_OF[round.stage];
   return round.kept === null ? STEP_OF.evaluations : STEP_OF.verdict;
+}
+
+function sentence(text: string): string {
+  return text.endsWith(".") ? text : `${text}.`;
 }
 
 function verdictOf(round: Round): string {
@@ -88,6 +92,6 @@ export function progressOf(round: Round): string {
         ? "The round finished with no version tried."
         : verdictOf(round);
     case "stopped":
-      return `${round.note ?? "The round was stopped"}. ${whatStands(round)}`;
+      return `${sentence(round.note ?? "The round was stopped")} ${whatStands(round)}`;
   }
 }

@@ -36,7 +36,6 @@ function VersionTried({ round }: Readonly<{ round: Round }>) {
           reasoning_effort: round.reasoning_effort ?? "",
         })}
       </div>
-      <div className="muted">{round.version_reason}</div>
     </>
   );
 }
@@ -54,7 +53,7 @@ function VerdictCell({ round }: Readonly<{ round: Round }>) {
   if (round.stage === "stopped")
     return (
       <>
-        <StatusBadge tone="slate">Stopped</StatusBadge>
+        <StatusBadge tone="crimson">Stopped</StatusBadge>
         <div className="muted">{round.note}</div>
       </>
     );
@@ -197,9 +196,9 @@ export function Recipes({ recipes }: Readonly<{ recipes: Recipe[] }>) {
             <dd>{recipe.reason}</dd>
             <dt>Proposed by</dt>
             <dd>{recipe.proposed_by}</dd>
-            <dt>When</dt>
+            <dt>{recipe.approved_by ? "Approved" : "Made"}</dt>
             <dd>
-              {recipe.approved_by && `Approved by ${recipe.approved_by}, `}
+              {recipe.approved_by && `By ${recipe.approved_by}, `}
               {dateTime(recipe.created_at)}
             </dd>
           </dl>

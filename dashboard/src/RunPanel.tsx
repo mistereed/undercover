@@ -77,6 +77,7 @@ function Dispatch({ detail }: Readonly<{ detail: DispatchDetail }>) {
           <dd>{duration(detail.seconds)}</dd>
         </div>
       </dl>
+      {run.status !== "running" && <Summary summary={detail.summary} />}
       {claims.length === 0 ? (
         <Empty>There were no claims to work.</Empty>
       ) : (
@@ -118,7 +119,6 @@ function Dispatch({ detail }: Readonly<{ detail: DispatchDetail }>) {
           ]}
         />
       )}
-      {run.status !== "running" && <Summary summary={detail.summary} />}
     </>
   );
 }
@@ -144,7 +144,8 @@ function StartDispatch({ running }: Readonly<{ running: boolean }>) {
   };
 
   return (
-    <>
+    <section className="panel">
+      <h3>Start a dispatch</h3>
       <form className="start-form" onSubmit={submit}>
         <label>
           Claim agents at once{" "}
@@ -164,7 +165,7 @@ function StartDispatch({ running }: Readonly<{ running: boolean }>) {
         </Button>
       </form>
       {error && <Alert>{error}</Alert>}
-    </>
+    </section>
   );
 }
 
@@ -175,18 +176,20 @@ export function RunPanel() {
   );
 
   return (
-    <section className="panel">
-      <h3>The latest dispatch</h3>
+    <>
       <StartDispatch running={data?.run.status === "running"} />
-      {failed && <NotResponding />}
-      {data === undefined && <Loading what="the latest dispatch" />}
-      {data === null && (
-        <Empty>
-          <strong>No dispatches yet.</strong> Choose how many claim agents work
-          at once, then start one.
-        </Empty>
-      )}
-      {data && <Dispatch detail={data} />}
-    </section>
+      <section className="panel">
+        <h3>The latest dispatch</h3>
+        {failed && <NotResponding />}
+        {data === undefined && <Loading what="the latest dispatch" />}
+        {data === null && (
+          <Empty>
+            <strong>No dispatches yet.</strong> Choose how many claim agents
+            work at once, then start one.
+          </Empty>
+        )}
+        {data && <Dispatch detail={data} />}
+      </section>
+    </>
   );
 }

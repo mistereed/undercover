@@ -20,7 +20,7 @@ def test_seeding_makes_version_1_of_the_configuration_and_the_recipe(client):
     assert first["state"] == "current"
     assert first["instructions"] == read("claim.md")
     assert (first["model"], first["reasoning_effort"]) == ("openai/gpt-6-luna", "low")
-    assert first["proposed_by"] == "Seeding"
+    assert first["proposed_by"] == "Original setup"
     assert first["approved_by"] is None
     assert first["held_out"] is None
     [recipe] = client.get("/api/recipes").json()

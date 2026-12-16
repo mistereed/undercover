@@ -220,3 +220,15 @@ def test_a_dispatch_with_nothing_to_work_finishes_at_once(api):
 
 def test_there_is_no_dispatch_before_the_first(api):
     assert latest(api) is None
+
+
+def test_a_dispatch_finishes_when_every_claim_hits_rate_limits(api):
+    only_waiting("CLM-1001", "CLM-1008")
+    lines = dispatcher.dispatch(
+        2,
+        lambda claim_id: RateLimitedModel(
+            messages=iter(decline_replies(claim_id)), limited=frozenset(range(1, 100))
+        ),
+    )
+    assert len(lines) == 2
+    assert latest(api)["run"]["status"] == "finished"

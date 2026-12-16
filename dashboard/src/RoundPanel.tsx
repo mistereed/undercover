@@ -10,8 +10,10 @@ import { CLOSED, progressOf, STAGES, stepOf, STEPS } from "./rounds";
 import { StatusBadge } from "./StatusBadge";
 
 function stepClass(round: Round, index: number): string {
+  if (round.stage === "finished") return "done";
+  if (round.stage === "stopped")
+    return index === stepOf(round) ? "ended" : "to-do";
   if (index === stepOf(round)) return "now";
-  if (round.stage === "stopped") return "to-do";
   return index < stepOf(round) ? "done" : "to-do";
 }
 
@@ -62,11 +64,11 @@ function Progress({ round }: Readonly<{ round: Round }>) {
         </div>
         <div>
           <dt>Started</dt>
-          <dd>{dateTime(round.started_at)}</dd>
+          <dd className="words">{dateTime(round.started_at)}</dd>
         </div>
         <div>
           <dt>Started by</dt>
-          <dd>{round.started_by}</dd>
+          <dd className="words">{round.started_by}</dd>
         </div>
       </dl>
     </>

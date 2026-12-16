@@ -143,6 +143,13 @@ export function typed(field: Field, value: number): number {
   return field.unit === "percent" ? Number((value * SCALE).toFixed(2)) : value;
 }
 
+// The value as its box shows it.
+export function boxed(field: Field, value: number): string {
+  return field.unit === "dollars"
+    ? value.toFixed(2)
+    : String(typed(field, value));
+}
+
 export function untyped(field: Field, value: number): number {
   return field.unit === "percent" ? value / SCALE : value;
 }

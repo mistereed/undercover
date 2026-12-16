@@ -10,6 +10,7 @@ import {
   duration,
   EVAL_SET_LABELS,
   grade,
+  modelLabel,
   money,
   percent,
   reasonFor,
@@ -128,13 +129,13 @@ function Evaluations({
         },
         {
           head: "Set",
-          width: "18.5%",
+          width: "15.5%",
           cell: ({ run }) => (
             <>
               <div>{setLabel(run)}</div>
               <div className="muted">
-                Version {run.config_version}, {run.claim_ids.length} claims, N=
-                {run.n}, {run.model} ({run.reasoning_effort})
+                Version {run.config_version}, {run.claim_ids.length} claims,{" "}
+                {run.n} at once, {modelLabel(run)}
               </div>
             </>
           ),
@@ -169,10 +170,15 @@ function Evaluations({
           cell: ({ measures }) => percent(measures.straight_through),
         },
         {
-          head: "Grade, 0 to 3",
+          head: "Grade, of 3",
           number: true,
           width: "6%",
-          cell: ({ measures }) => grade(measures.grade),
+          cell: ({ measures }) =>
+            measures.grade === null ? (
+              <span className="muted">–</span>
+            ) : (
+              grade(measures.grade)
+            ),
         },
         {
           head: "Model cost per claim",
@@ -183,13 +189,13 @@ function Evaluations({
         {
           head: "Time per claim",
           number: true,
-          width: "9%",
+          width: "10%",
           cell: ({ measures }) => duration(measures.seconds_per_claim),
         },
         {
           head: "Run time",
           number: true,
-          width: "8%",
+          width: "10%",
           cell: ({ measures }) => duration(measures.seconds),
         },
       ]}
@@ -214,6 +220,10 @@ export function Scoreboard() {
       <StartEvaluation running={running} />
       <section className="panel">
         <h3>Every evaluation</h3>
+        <p className="muted">
+          Decision accuracy is how often the agent chose the same decision as
+          the handler. Accuracy also needs the same payout.
+        </p>
         {data ? (
           <Evaluations evaluations={data} />
         ) : (

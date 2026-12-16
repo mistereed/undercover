@@ -10,7 +10,8 @@ export interface Polled<T> extends Answer<T> {
   refresh: () => Promise<void>;
 }
 
-// Reads a URL now and on every interval. The old data stays until the new arrives.
+// Reads a URL now and on every interval, leaving one out while the last read is still
+// on its way. The old data stays until the new arrives.
 export function usePolling<T>(url: string, intervalMs: number): Polled<T> {
   const [answer, setAnswer] = useState<Answer<T>>({
     data: undefined,
@@ -27,7 +28,14 @@ export function usePolling<T>(url: string, intervalMs: number): Polled<T> {
   }, [url]);
 
   useEffect(() => {
-    const load = () => void refresh();
+    let reading = false;
+    const load = () => {
+      if (reading) return;
+      reading = true;
+      void refresh().finally(() => {
+        reading = false;
+      });
+    };
     load();
     const timer = setInterval(load, intervalMs);
     return () => {

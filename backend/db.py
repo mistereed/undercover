@@ -5,12 +5,14 @@ so the same code runs on both. On Postgres our tables live in the `undercover` s
 set as the connection's search path, so no query names it.
 """
 
+import asyncio
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from typing import Annotated, Any
+from weakref import WeakKeyDictionary
 
 from fastapi import Depends
 from sqlalchemy import (
@@ -33,6 +35,11 @@ SCHEMA = "undercover"
 POOL_SIZE = 4
 POOL_RECYCLE_SECONDS = 300
 POOL_WAIT_SECONDS = 120
+
+# Turns with the connections, for each event loop. The server has one; the tests many.
+turns: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+    WeakKeyDictionary()
+)
 
 metadata = MetaData()
 
@@ -330,13 +337,24 @@ def engine() -> Engine:
     return engine_for(url())
 
 
-def session() -> Iterator[Connection]:
+async def turn() -> AsyncIterator[None]:
+    """Wait for a turn without holding a worker thread. Requests that waited in the
+    pool could take every thread, and leave none for those with a connection."""
+    loop = asyncio.get_running_loop()
+    async with turns.setdefault(loop, asyncio.Semaphore(POOL_SIZE)):
+        yield
+
+
+Turn = Annotated[None, Depends(turn, scope="function")]
+
+
+def session(_: Turn) -> Iterator[Connection]:
     """Yield a connection that commits on success and rolls back on an error."""
     with engine().begin() as conn:
         yield conn
 
 
-def reading() -> Iterator[Connection]:
+def reading(_: Turn) -> Iterator[Connection]:
     """Yield a connection for reads only, with no transaction: on Supabase each
     BEGIN and COMMIT is a round trip."""
     with engine().execution_options(isolation_level="AUTOCOMMIT").connect() as conn:

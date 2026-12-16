@@ -17,7 +17,7 @@ from backend.diffs import DiffLine, diff
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 FIRST_MODEL = "openai/gpt-6-luna"
 FIRST_EFFORT = "low"
-SEEDING = "Seeding"
+SEEDING = "Original setup"
 
 State = Literal["current", "kept", "rolled_back", "under_test"]
 

@@ -499,34 +499,36 @@ The agent's service gains `start_round`, `decide_proposal` and `stop_round`.
 
 **The runs, on Supabase with the real model:** after one `npm run seed`, with `npm run dev` running, checked through the Playwright and Supabase MCP servers, and only these runs.
 
-- [ ] Rodney's setup is in place:
+**As it went:** the Playwright MCP server's browser was in use, so the project's own Playwright drove the dashboard. The first round jammed the backend and stopped, which showed two faults, now fixed (see `docs/STATUS.md`), so the round 1 and round 2 below are rounds 2 and 3 in our records.
+
+- [x] Rodney's setup is in place:
   - `uv run --env-file .env` confirms the three variables are set, without printing them
   - each handler can sign in
   - sign-ups are off
   - the key has a credit limit
-- [ ] Signed in as Dana Whitfield, round 1 runs from the Improvement page:
+- [x] Signed in as Dana Whitfield, round 1 runs from the Improvement page:
   - version 1's first evaluations show 1, 2, 3 of 3
   - the first proposal is rejected with a reason
   - the next one is approved
   - its evaluations run, and the verdict shows
   - the recipe is approved
-- [ ] Round 2 runs the same way, approving everything.
-- [ ] After both rounds, the page shows each round's scores before and after, its verdict and its cost. The Configuration page shows the versions and their diffs.
-- [ ] Through Langfuse's API, each round's improver traces are found in one session, `round-<id>`.
-- [ ] The report says how far version 1's two held-out runs differed on accuracy, grade, cost and time per claim, beside the noise and the tolerance.
-- [ ] A dispatch at N=25 runs on the current version, and its run shows that version.
-- [ ] Signed in as Marcus Oyelaran, a payout waiting for sign-off can't be signed off, and the settings can't be changed, each with the reason. Signed in as Dana Whitfield, the same payout is signed off and paid.
-- [ ] Screenshots of every page in light and dark mode are taken. A fresh subagent reviews them once, as a senior product designer, against `docs/BRAND.md` and the brief's point 8, and what it finds is fixed and checked again.
-- [ ] The report says what the live checks spent, from our records and the OpenRouter key's usage. It should be under $1 on GPT-6 Luna.
+- [x] Round 2 runs the same way, approving everything.
+- [x] After both rounds, the page shows each round's scores before and after, its verdict and its cost. The Configuration page shows the versions and their diffs.
+- [x] Through Langfuse's API, each round's improver traces are found in one session, `round-<id>`.
+- [x] The report says how far version 1's two held-out runs differed on accuracy, grade, cost and time per claim, beside the noise and the tolerance.
+- [x] A dispatch at N=25 runs on the current version, and its run shows that version.
+- [x] Signed in as Marcus Oyelaran, a payout waiting for sign-off can't be signed off, and the settings can't be changed, each with the reason. Signed in as Dana Whitfield, the same payout is signed off and paid.
+- [x] Screenshots of every page in light and dark mode are taken. A fresh subagent reviews them once, as a senior product designer, against `docs/BRAND.md` and the brief's point 8, and what it finds is fixed and checked again.
+- [x] The report says what the live checks spent, from our records and the OpenRouter key's usage. It should be under $1 on GPT-6 Luna.
 
 **The documents:**
 
-- [ ] `docs/SPEC.md`:
+- [x] `docs/SPEC.md`:
   - **The two changes to its Rules:** the approval limit is now a setting, and the improver reads the evaluation set's handlers' decisions while the claim agent never does.
   - **Also updated:** sign-in, the improver, and what the team needs to see.
-- [ ] `docs/TECH_STACK.md`: covers sign-in, the settings, versions, the judge, the improver and its client, and the new environment variables.
-- [ ] `docs/PROCESS.md`: covers the stand-ins, `HANDLER_PASSWORD` for the browser checks, and the live runs.
-- [ ] `docs/CODE_STANDARDS.md`: gains rules 11 to 13 and "The agent's six parts".
-- [ ] `docs/STATUS.md`: has the runs, the costs and the known limits.
-- [ ] `data/README.md`: covers `data/improvement.json` and the handlers' emails.
-- [ ] `npm run check` is green, and the phase is committed.
+- [x] `docs/TECH_STACK.md`: covers sign-in, the settings, versions, the judge, the improver and its client, and the new environment variables.
+- [x] `docs/PROCESS.md`: covers the stand-ins, `HANDLER_PASSWORD` for the browser checks, and the live runs.
+- [x] `docs/CODE_STANDARDS.md`: gains rules 11 to 13 and "The agent's six parts".
+- [x] `docs/STATUS.md`: has the runs, the costs and the known limits.
+- [x] `data/README.md`: covers `data/improvement.json` and the handlers' emails.
+- [x] `npm run check` is green, and the phase is committed.
