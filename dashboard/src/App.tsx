@@ -4,6 +4,7 @@ import { ConfigurationPage, VersionPage } from "./ConfigurationPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { useHandler } from "./handler";
 import { useHash } from "./hooks";
+import { ImprovementPage } from "./ImprovementPage";
 import { Queue } from "./Queue";
 import { Scoreboard } from "./Scoreboard";
 import { SettingsPage } from "./SettingsPage";
@@ -20,6 +21,7 @@ function Page({ hash }: Readonly<{ hash: string }>) {
   if (version?.[1])
     return <VersionPage key={version[1]} version={version[1]} />;
   if (hash === "#/configuration") return <ConfigurationPage />;
+  if (hash === "#/improvement") return <ImprovementPage />;
   if (hash === "#/settings") return <SettingsPage />;
   return <Queue />;
 }
@@ -64,6 +66,12 @@ function ClaimsDesk() {
             }
           >
             Scoreboard
+          </a>
+          <a
+            href="#/improvement"
+            aria-current={hash === "#/improvement" ? "page" : undefined}
+          >
+            Improvement
           </a>
           <a
             href="#/configuration"

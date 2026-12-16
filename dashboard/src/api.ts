@@ -227,6 +227,81 @@ export interface VersionDetail {
   changes: DiffLine[];
 }
 
+export interface Recipe {
+  version: number;
+  recipe: string;
+  reason: string;
+  proposed_by: string;
+  approved_by: string | null;
+  created_at: string;
+  round_id: number | null;
+  changes: DiffLine[];
+}
+
+export type Stage =
+  | "first_evaluations"
+  | "improver_working"
+  | "change_waiting"
+  | "evaluations"
+  | "verdict"
+  | "recipe_waiting"
+  | "finished"
+  | "stopped";
+
+export interface RoundDecision {
+  kind: "change" | "recipe";
+  proposal_reason: string;
+  approved: boolean;
+  reason: string;
+  handler: string;
+  at: string;
+}
+
+export interface RoundCost {
+  improver: number;
+  claim_agents: number;
+  judge: number;
+  total: number;
+}
+
+export interface Round {
+  round_id: number;
+  recipe_version: number;
+  base_version: number;
+  settings: Settings;
+  stage: Stage;
+  progress: number | null;
+  version: number | null;
+  model: string | null;
+  reasoning_effort: string | null;
+  version_reason: string | null;
+  held_out_before: VersionScores | null;
+  held_out_after: VersionScores | null;
+  kept: boolean | null;
+  why: string | null;
+  note: string | null;
+  started_by: string;
+  started_at: string;
+  finished_at: string | null;
+  cost: RoundCost;
+  decisions: RoundDecision[];
+}
+
+export interface Proposal {
+  kind: "change" | "recipe";
+  reason: string;
+  base_version: number;
+  model: string | null;
+  reasoning_effort: string | null;
+  model_before: string | null;
+  reasoning_effort_before: string | null;
+  changes: DiffLine[];
+}
+
+export interface RoundDetail extends Round {
+  proposal: Proposal | null;
+}
+
 export type RunStatus = "running" | "finished" | "stopped";
 
 export type EvalSet = "evaluation" | "held_out";

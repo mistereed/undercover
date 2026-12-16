@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 import { vi } from "vitest";
 import type {
   Handler,
+  Recipe,
+  Round,
+  RoundDetail,
   SettingsInForce,
   VersionDetail,
   VersionSummary,
@@ -349,3 +352,115 @@ export const VERSION_2_DETAIL: VersionDetail = {
     { kind: "added", text: "Refer a claim with no receipts." },
   ],
 };
+
+export function aRound(overrides: Partial<Round> = {}): Round {
+  return {
+    round_id: 1,
+    recipe_version: 1,
+    base_version: 1,
+    settings: settingsInForce().settings,
+    stage: "improver_working",
+    progress: null,
+    version: null,
+    model: null,
+    reasoning_effort: null,
+    version_reason: null,
+    held_out_before: null,
+    held_out_after: null,
+    kept: null,
+    why: null,
+    note: null,
+    started_by: "Dana Whitfield",
+    started_at: "2026-12-16T15:00:00+00:00",
+    finished_at: null,
+    cost: { improver: 0.01, claim_agents: 0.08, judge: 0.0075, total: 0.0975 },
+    decisions: [],
+    ...overrides,
+  };
+}
+
+// A round that tried version 2, with its held-out scores before and after.
+export function aTriedRound(overrides: Partial<Round> = {}): Round {
+  return aRound({
+    stage: "verdict",
+    version: 2,
+    model: "openai/gpt-6-luna",
+    reasoning_effort: "medium",
+    version_reason: "The agent approves claims with documents missing.",
+    held_out_before: {
+      runs: 2,
+      decision_accuracy: 0.72,
+      accuracy: 0.68,
+      grade: 1.5,
+      cost_per_claim: 0.0011,
+      seconds_per_claim: 40,
+    },
+    held_out_after: {
+      runs: 2,
+      decision_accuracy: 0.84,
+      accuracy: 0.8,
+      grade: 1.42,
+      cost_per_claim: 0.0013,
+      seconds_per_claim: 44,
+    },
+    kept: true,
+    why: "It improved accuracy",
+    ...overrides,
+  });
+}
+
+export const WAITING_CHANGE: RoundDetail = {
+  ...aRound({ stage: "change_waiting" }),
+  proposal: {
+    kind: "change",
+    reason: "The agent approves claims with documents missing.",
+    base_version: 1,
+    model: "openai/gpt-6-luna",
+    reasoning_effort: "medium",
+    model_before: "openai/gpt-6-luna",
+    reasoning_effort_before: "low",
+    changes: VERSION_2_DETAIL.changes,
+  },
+};
+
+export const WAITING_RECIPE: RoundDetail = {
+  ...aTriedRound({ stage: "recipe_waiting" }),
+  proposal: {
+    kind: "recipe",
+    reason: "Rules for single claims don't carry over.",
+    base_version: 1,
+    model: null,
+    reasoning_effort: null,
+    model_before: null,
+    reasoning_effort_before: null,
+    changes: [
+      { kind: "removed", text: "2. Add a rule for each claim." },
+      { kind: "added", text: "2. Find what the mistakes share." },
+    ],
+  },
+};
+
+const RECIPE_1: Recipe = {
+  version: 1,
+  recipe: "1. Call read_results.",
+  reason: "The first recipe: a rule for each mistake.",
+  proposed_by: "Seeding",
+  approved_by: null,
+  created_at: "2026-12-16T15:00:00+00:00",
+  round_id: null,
+  changes: [],
+};
+
+export const RECIPES: Recipe[] = [
+  {
+    ...RECIPE_1,
+    version: 2,
+    recipe: "1. Call read_results.\n2. Find what the mistakes share.",
+    reason: "Rules for single claims don't carry over.",
+    proposed_by: "The improver in round 1",
+    approved_by: "Dana Whitfield",
+    round_id: 1,
+    changes: [{ kind: "added", text: "2. Find what the mistakes share." }],
+  },
+  RECIPE_1,
+];

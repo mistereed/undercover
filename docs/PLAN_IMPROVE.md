@@ -465,7 +465,7 @@ The agent's service gains `start_round`, `decide_proposal` and `stop_round`.
 
 **Why now:** the round's records exist from Phase 5.
 
-- [ ] vitest: each stage shows as it happens:
+- [x] vitest: each stage shows as it happens:
   - first evaluations 2 of 3
   - improver working
   - change waiting
@@ -474,11 +474,11 @@ The agent's service gains `start_round`, `decide_proposal` and `stop_round`.
   - recipe waiting
   - finished
   - stopped
-- [ ] vitest: a waiting change shows the diff, the model and effort before and after, and the improver's reason. **Approve** and **Reject** each open the dashboard's dialog, and Reject needs a reason. A refusal from the backend shows its message.
-- [ ] vitest: the rounds list shows, newest first, each round's held-out scores before and after, its verdict and why, its cost, and who approved what. The chart draws one point per version tried, for accuracy and the grade. The recipe's versions open to their diffs.
-- [ ] vitest: signed in as Marcus Oyelaran, Start round, Stop round, Approve and Reject are replaced by why he can't.
-- [ ] e2e: the test plays a round out through the `/api/runs/rounds` operations up to a waiting change. Dana Whitfield approves it on the page, and the agent stand-in records `POST /rounds/{id}/decision` with her handler id.
-- [ ] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
+- [x] vitest: a waiting change shows the diff, the model and effort before and after, and the improver's reason. **Approve** and **Reject** each open the dashboard's dialog, and Reject needs a reason. A refusal from the backend shows its message.
+- [x] vitest: the rounds list shows, newest first, each round's held-out scores before and after, its verdict and why, its cost, and who approved what. The chart draws one point per version tried, for accuracy and the grade. The recipe's versions open to their diffs.
+- [x] vitest: signed in as Marcus Oyelaran, Start round, Stop round, Approve and Reject are replaced by why he can't.
+- [x] e2e: the test plays a round out through the `/api/runs/rounds` operations up to a waiting change. Dana Whitfield approves it on the page, and the agent stand-in records `POST /rounds/{id}/decision` with her handler id.
+- [x] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
 
 ## Phase 7: The look of the whole dashboard
 
