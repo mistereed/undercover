@@ -97,3 +97,7 @@ export function setLabel(run: Run): string {
 export function percent(share: number): string {
   return `${String(Math.round(share * 100))}%`;
 }
+
+export function reasonFor(error: unknown, otherwise: string): string {
+  return error instanceof Error ? error.message : otherwise;
+}

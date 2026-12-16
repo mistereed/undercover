@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./sign-in";
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page);
+});
 
 // The tests share one database, so each changes only its own claims or copies:
 // CLM-1024 and CLM-1025 here, CLM-1010 in claim.spec.ts.

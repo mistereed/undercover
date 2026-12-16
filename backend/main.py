@@ -11,7 +11,9 @@ from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, RowMapping, func, insert, select, update
 
-from backend import agent_service, db, scoring
+from backend import agent_service, auth, db, scoring
+from backend.auth import Handler, SignedIn, senior_to
+from backend.db import Conn, Reader
 from backend.payout import Benefit, Line, Payout, work_out_payout
 from backend.records import DOCUMENTS, PAYOUT_LIMIT, policy_wording, sections
 from backend.scoring import Measures
@@ -30,8 +32,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
-Conn = Annotated[Connection, Depends(db.session, scope="function")]
-Reader = Annotated[Connection, Depends(db.reading, scope="function")]
+app.include_router(auth.router)
 
 
 class ClaimSummary(BaseModel):
@@ -83,13 +84,6 @@ class ClaimDetail(BaseModel):
     decision: Decision | None
     steps: list[Step]
     payment: Payment | None
-
-
-class Handler(BaseModel):
-    handler_id: str
-    name: str
-    role: str
-    can_approve_over_limit: bool
 
 
 class Document(BaseModel):
@@ -240,10 +234,6 @@ class NewDecision(BaseModel):
 
 class NewPayment(BaseModel):
     amount: float = Field(gt=0)
-
-
-class SignOff(BaseModel):
-    handler_id: str
 
 
 class ModelCall(BaseModel):
@@ -638,13 +628,13 @@ def stop_running_runs(before: StopBefore, conn: Conn) -> list[int]:
 
 
 @app.post("/api/dispatches", operation_id="start_dispatch", status_code=202)
-def start_dispatch(start: NewDispatchStart) -> Started:
+def start_dispatch(start: NewDispatchStart, _: SignedIn) -> Started:
     """Start a dispatch of up to N claim agents at once through the agent's service."""
     return Started(**agent_service.start_dispatch(start.n))
 
 
 @app.post("/api/evaluations", operation_id="start_evaluation", status_code=202)
-def start_evaluation(start: NewEvaluationStart) -> StartedEvaluation:
+def start_evaluation(start: NewEvaluationStart, _: SignedIn) -> StartedEvaluation:
     """Start an evaluation of a labelled set, or its tiny five, through the service."""
     return StartedEvaluation(
         **agent_service.start_evaluation(start.eval_set, start.tiny, start.n)
@@ -945,35 +935,27 @@ def pay_claim(claim_id: str, payment: NewPayment, conn: Conn) -> ClaimDetail:
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(
-    claim_id: str, sign_off: SignOff, conn: Conn, background: BackgroundTasks
+    claim_id: str,
+    handler: Annotated[Handler, Depends(senior_to("sign off payouts over the limit"))],
+    conn: Conn,
+    background: BackgroundTasks,
 ) -> ClaimDetail:
-    """Sign off a payout as a handler, so the agent can pay it."""
+    """Sign off a payout as the signed-in handler, so the agent can pay it."""
     row = find_claim(conn, claim_id)
     if row["evaluation_id"] is not None:
         raise HTTPException(
             409, f"{claim_id} is a copy in evaluation {row['evaluation_id']}"
         )
     require_status(row, "awaiting_sign_off")
-    handler = (
-        conn.execute(
-            select(db.handlers).where(db.handlers.c.handler_id == sign_off.handler_id)
-        )
-        .mappings()
-        .first()
-    )
-    if handler is None:
-        raise HTTPException(404, f"No handler {sign_off.handler_id}")
-    if not handler["can_approve_over_limit"]:
-        raise HTTPException(403, f"{handler['name']} can't sign off over the limit")
     when = db.now()
     set_claim(
         conn,
         claim_id,
         status="in_progress",
-        signed_off_by=sign_off.handler_id,
+        signed_off_by=handler.handler_id,
         signed_off_at=when,
     )
-    text = f"Signed off by {handler['name']}. The agent pays it next."
+    text = f"Signed off by {handler.name}. The agent pays it next."
     add_claim_step(conn, claim_id, Step(kind="message", text=text, at=when))
     background.add_task(agent_service.tell_about_sign_off, claim_id)
     return claim_detail(conn, claim_id)

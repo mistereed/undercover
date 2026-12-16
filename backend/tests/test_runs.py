@@ -3,6 +3,7 @@ from sqlalchemy import update
 
 from backend import agent_service as agent_service_module
 from backend import db
+from backend.tests.sign_in import as_
 
 
 def dispatch(claim_ids, n=3):
@@ -129,7 +130,7 @@ def test_a_start_passes_n_to_the_agents_service(client, monkeypatch):
 
     monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:8003")
     monkeypatch.setattr(agent_service_module.httpx, "post", agent_service)
-    response = client.post("/api/dispatches", json={"n": 7})
+    response = client.post("/api/dispatches", json={"n": 7}, headers=as_("Marcus"))
     assert response.status_code == 202
     assert response.json() == {"n": 7}
     assert sent == [("http://127.0.0.1:8003/dispatches", {"n": 7})]
@@ -140,13 +141,13 @@ def test_a_start_passes_on_the_services_refusal(client, monkeypatch):
         return httpx.Response(409, json={"detail": "A dispatch is already running."})
 
     monkeypatch.setattr(agent_service_module.httpx, "post", busy)
-    response = client.post("/api/dispatches", json={"n": 3})
+    response = client.post("/api/dispatches", json={"n": 3}, headers=as_("Marcus"))
     assert response.status_code == 409
     assert response.json()["detail"] == "A dispatch is already running."
 
 
 def test_a_start_says_when_the_service_is_not_running(client):
-    response = client.post("/api/dispatches", json={"n": 3})
+    response = client.post("/api/dispatches", json={"n": 3}, headers=as_("Marcus"))
     assert response.status_code == 503
     assert response.json()["detail"] == (
         "The agent's service isn't running. Start it with npm run dev."
@@ -155,4 +156,9 @@ def test_a_start_says_when_the_service_is_not_running(client):
 
 def test_a_start_needs_n_from_1_to_25(client):
     for n in (0, 26):
-        assert client.post("/api/dispatches", json={"n": n}).status_code == 422
+        assert (
+            client.post(
+                "/api/dispatches", json={"n": n}, headers=as_("Marcus")
+            ).status_code
+            == 422
+        )

@@ -6,6 +6,7 @@ from agent.tests.conftest import StubModel
 from agent.tests.test_agent import stub
 from agent.tests.test_durable import stopped_after_reading_the_claim
 from agent.tests.test_harness import declines
+from backend.tests.sign_in import as_
 
 TINY = ("CLM-1007", "CLM-1015", "CLM-1017", "CLM-1020", "CLM-1021")
 
@@ -50,7 +51,7 @@ def test_a_held_approval_in_an_evaluation_counts_as_finished_and_is_cleared(api)
         saved_steps(api.get(f"/api/claims/{c}").json()["thread_id"]) == []
         for c in detail["run"]["claim_ids"]
     )
-    refused = api.post(f"/api/claims/{copy_id}/sign-off", json={"handler_id": "HND-01"})
+    refused = api.post(f"/api/claims/{copy_id}/sign-off", headers=as_("Dana"))
     assert refused.status_code == 409
 
 

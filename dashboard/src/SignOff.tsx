@@ -1,31 +1,22 @@
-import { useEffect, useState } from "react";
-import type { SubmitEvent } from "react";
-import { getJson, postJson } from "./api";
-import type { Handler } from "./api";
-import { money } from "./format";
+import { useState } from "react";
+import { postJson } from "./api";
+import { money, reasonFor } from "./format";
+import { useHandler } from "./handler";
 
 export function SignOff({
   claimId,
   payout,
 }: Readonly<{ claimId: string; payout: number }>) {
-  const [handlers, setHandlers] = useState<Handler[]>([]);
-  const [handlerId, setHandlerId] = useState("");
+  const handler = useHandler();
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
 
-  useEffect(() => {
-    void getJson<Handler[]>("/api/handlers").then((all) => {
-      setHandlers(all.filter((h) => h.can_approve_over_limit));
-    });
-  }, []);
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const signOff = () => {
     setSending(true);
     setError("");
-    postJson(`/api/claims/${claimId}/sign-off`, { handler_id: handlerId })
+    postJson(`/api/claims/${claimId}/sign-off`)
       .catch((e: unknown) => {
-        setError(e instanceof Error ? e.message : "The sign-off failed.");
+        setError(reasonFor(e, "The sign-off failed."));
       })
       .finally(() => {
         setSending(false);
@@ -40,28 +31,16 @@ export function SignOff({
         limit. The payment waits until a handler signs off, and then the agent
         pays it.
       </p>
-      <form onSubmit={submit}>
-        <label>
-          Handler{" "}
-          <select
-            value={handlerId}
-            required
-            onChange={(e) => {
-              setHandlerId(e.target.value);
-            }}
-          >
-            <option value="">Choose your name</option>
-            {handlers.map((h) => (
-              <option key={h.handler_id} value={h.handler_id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" disabled={sending || handlerId === ""}>
+      {handler.can_approve_over_limit ? (
+        <button type="button" disabled={sending} onClick={signOff}>
           Sign off {money(payout)}
         </button>
-      </form>
+      ) : (
+        <p className="muted">
+          You can&apos;t sign this off. Only a handler who can sign off payouts
+          over the limit can.
+        </p>
+      )}
       {error && <p className="alert">{error}</p>}
     </section>
   );

@@ -96,6 +96,7 @@ def seed() -> None:
                     "handler_id": h["handler_id"],
                     "name": h["name"],
                     "role": h["role"],
+                    "email": h["email"],
                     "can_approve_over_limit": h["can_approve_over_limit"],
                 }
                 for h in load("handlers.json")

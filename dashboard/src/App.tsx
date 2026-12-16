@@ -1,9 +1,12 @@
+import { signOut } from "./auth";
 import { ClaimPage } from "./ClaimPage";
 import { EvaluationPage } from "./EvaluationPage";
+import { useHandler } from "./handler";
 import { useHash } from "./hooks";
 import { Instructions } from "./Instructions";
 import { Queue } from "./Queue";
 import { Scoreboard } from "./Scoreboard";
+import { SignedIn } from "./SignedIn";
 
 function Page({ hash }: Readonly<{ hash: string }>) {
   const claim = /^#\/claims\/([\w-]+)$/.exec(hash);
@@ -16,7 +19,21 @@ function Page({ hash }: Readonly<{ hash: string }>) {
   return <Queue />;
 }
 
-export function App() {
+function WhoIsSignedIn() {
+  const handler = useHandler();
+  return (
+    <p className="signed-in">
+      <span>
+        {handler.name}, {handler.role}
+      </span>
+      <button type="button" className="quiet" onClick={() => void signOut()}>
+        Sign out
+      </button>
+    </p>
+  );
+}
+
+function ClaimsDesk() {
   const hash = useHash();
 
   return (
@@ -50,10 +67,19 @@ export function App() {
             Agent instructions
           </a>
         </nav>
+        <WhoIsSignedIn />
       </header>
       <main>
         <Page hash={hash} />
       </main>
     </>
+  );
+}
+
+export function App() {
+  return (
+    <SignedIn>
+      <ClaimsDesk />
+    </SignedIn>
   );
 }

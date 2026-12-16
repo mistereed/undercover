@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./sign-in";
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page);
+});
 
 test("a claim opens from the queue", async ({ page }) => {
   await page.goto("/");
@@ -35,7 +40,6 @@ test("a handler's sign-off reaches the agent's service", async ({
 
   await page.goto("/#/claims/CLM-1010");
   await expect(page.locator(".state")).toHaveText("Waiting for sign-off");
-  await page.getByRole("combobox").selectOption({ label: "Dana Whitfield" });
   await page.getByRole("button", { name: "Sign off $1,250.00" }).click();
   await expect(
     page.getByText(

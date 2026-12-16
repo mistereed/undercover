@@ -1,4 +1,9 @@
+import { render } from "@testing-library/react";
+import { createElement } from "react";
+import type { ReactNode } from "react";
 import { vi } from "vitest";
+import type { Handler } from "./api";
+import { HandlerContext } from "./handler";
 
 export function stubApi(routes: Record<string, unknown>) {
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
@@ -36,20 +41,24 @@ export const CLAIMS = [
   },
 ];
 
-export const HANDLERS = [
-  {
-    handler_id: "HND-01",
-    name: "Dana Whitfield",
-    role: "Senior Claims Handler",
-    can_approve_over_limit: true,
-  },
-  {
-    handler_id: "HND-02",
-    name: "Marcus Oyelaran",
-    role: "Claims Handler",
-    can_approve_over_limit: false,
-  },
-];
+export const DANA: Handler = {
+  handler_id: "HND-01",
+  name: "Dana Whitfield",
+  role: "Senior Claims Handler",
+  can_approve_over_limit: true,
+};
+
+export const MARCUS: Handler = {
+  handler_id: "HND-02",
+  name: "Marcus Oyelaran",
+  role: "Claims Handler",
+  can_approve_over_limit: false,
+};
+
+// Renders a page as a signed-in handler sees it.
+export function renderAs(handler: Handler, page: ReactNode) {
+  return render(createElement(HandlerContext, { value: handler }, page));
+}
 
 export function claimDetail(overrides: Record<string, unknown> = {}) {
   return {

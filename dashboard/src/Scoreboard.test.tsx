@@ -92,7 +92,10 @@ it("starts an evaluation of the set, whole or tiny, with N", async () => {
   await vi.waitFor(() => {
     expect(fetchMock).toHaveBeenCalledWith("/api/evaluations", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer dana-token",
+      },
       body: JSON.stringify({ eval_set: "held_out", tiny: true, n: 5 }),
     });
   });

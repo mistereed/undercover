@@ -1,7 +1,14 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ClaimPage } from "./ClaimPage";
-import { HANDLERS, OVER_LIMIT_DECISION, claimDetail, stubApi } from "./testing";
+import {
+  claimDetail,
+  DANA,
+  MARCUS,
+  OVER_LIMIT_DECISION,
+  renderAs,
+  stubApi,
+} from "./testing";
 
 afterEach(() => {
   cleanup();
@@ -12,7 +19,7 @@ const URL = "/api/claims/CLM-1003";
 
 it("shows the claim in full before the agent works it", async () => {
   stubApi({ [URL]: claimDetail() });
-  render(<ClaimPage claimId="CLM-1003" />);
+  renderAs(DANA, <ClaimPage claimId="CLM-1003" />);
   expect(
     await screen.findByText("Broken wrist on a temple stair"),
   ).toBeDefined();
@@ -69,7 +76,7 @@ it("shows the decision, the payment and the steps", async () => {
       },
     }),
   });
-  render(<ClaimPage claimId="CLM-1003" />);
+  renderAs(DANA, <ClaimPage claimId="CLM-1003" />);
   expect(await screen.findByText("The agent's decision")).toBeDefined();
   expect(screen.getByText("Approved", { exact: true })).toBeDefined();
   expect(screen.getByText("7. Emergency Medical")).toBeDefined();
@@ -87,13 +94,28 @@ it("offers a sign-off when the payout is over the limit", async () => {
       status: "awaiting_sign_off",
       decision: OVER_LIMIT_DECISION,
     }),
-    "/api/handlers": HANDLERS,
   });
-  render(<ClaimPage claimId="CLM-1003" />);
+  renderAs(DANA, <ClaimPage claimId="CLM-1003" />);
   expect(await screen.findByText("Sign-off needed")).toBeDefined();
   expect(
     screen.getByRole("button", { name: "Sign off $3,750.00" }),
   ).toBeDefined();
+});
+
+it("says why a handler can't sign off over the limit, with no button", async () => {
+  stubApi({
+    [URL]: claimDetail({
+      status: "awaiting_sign_off",
+      decision: OVER_LIMIT_DECISION,
+    }),
+  });
+  renderAs(MARCUS, <ClaimPage claimId="CLM-1003" />);
+  expect(
+    await screen.findByText(
+      "You can't sign this off. Only a handler who can sign off payouts over the limit can.",
+    ),
+  ).toBeDefined();
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("shows a sign-off waiting for the agent to pay", async () => {
@@ -108,7 +130,7 @@ it("shows a sign-off waiting for the agent to pay", async () => {
       },
     }),
   });
-  render(<ClaimPage claimId="CLM-1003" />);
+  renderAs(DANA, <ClaimPage claimId="CLM-1003" />);
   expect(
     await screen.findByText(
       /Signed off by Dana Whitfield on .*\. Waiting for the agent to pay it\./,
@@ -120,7 +142,7 @@ it("shows a sign-off waiting for the agent to pay", async () => {
 
 it("says when the claim can't be loaded", async () => {
   stubApi({});
-  render(<ClaimPage claimId="CLM-1003" />);
+  renderAs(DANA, <ClaimPage claimId="CLM-1003" />);
   expect(await screen.findByText("Couldn't load CLM-1003.")).toBeDefined();
 });
 
@@ -131,9 +153,8 @@ it("has no sign-off form on an evaluation's copy", async () => {
       status: "awaiting_sign_off",
       decision: OVER_LIMIT_DECISION,
     }),
-    "/api/handlers": HANDLERS,
   });
-  render(<ClaimPage claimId="CLM-1003" />);
+  renderAs(DANA, <ClaimPage claimId="CLM-1003" />);
   expect(await screen.findByText(/This is a copy of a claim in/)).toBeDefined();
   expect(
     screen.getByRole("link", { name: "evaluation 4" }).getAttribute("href"),

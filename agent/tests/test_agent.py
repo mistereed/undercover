@@ -7,6 +7,7 @@ from langfuse.langchain import CallbackHandler
 
 from agent import graph, harness, main, tools
 from agent.tests.conftest import FlakyModel, StubModel, call
+from backend.tests.sign_in import as_
 
 
 def decision(claim_id, payout, verdict="approve"):
@@ -97,7 +98,7 @@ def test_an_approval_over_the_limit_waits_for_a_sign_off(api):
 
 def test_a_sign_off_resumes_the_thread_and_pays_once(api):
     main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
-    api.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-01"})
+    api.post("/api/claims/CLM-1002/sign-off", headers=as_("Dana"))
     main.carry_on("CLM-1002", StubModel(messages=iter([])))
     claim = api.get("/api/claims/CLM-1002").json()
     assert claim["status"] == "decided"
@@ -122,13 +123,13 @@ def test_a_claim_still_waiting_for_its_sign_off_is_not_resumed(api):
 def test_a_sign_off_before_the_pause_is_found_and_paid_without_a_pause(api):
     def script():
         yield act("record_decision", decision("CLM-1002", 1250), "1")
-        api.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-02"})
+        api.post("/api/claims/CLM-1002/sign-off", headers=as_("Dana"))
         yield AIMessage(content="Approved, waiting for sign-off.")
 
     main.run("CLM-1002", "t3", StubModel(messages=script()))
     claim = api.get("/api/claims/CLM-1002").json()
     assert claim["status"] == "decided"
-    assert claim["payment"]["signed_off_by"] == "Marcus Oyelaran"
+    assert claim["payment"]["signed_off_by"] == "Dana Whitfield"
     assert not any(
         t.startswith("Waiting for a handler") for t in texts(api, "CLM-1002")
     )

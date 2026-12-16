@@ -1,7 +1,8 @@
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from backend import db, main
+from backend.tests.sign_in import as_
 
 
 def start(client, claim_id="CLM-1001", thread_id="thread-1"):
@@ -24,10 +25,8 @@ def pay(client, amount, claim_id="CLM-1001"):
     return client.post(f"/api/claims/{claim_id}/payment", json={"amount": amount})
 
 
-def sign_off(client, handler_id="HND-01", claim_id="CLM-1001"):
-    return client.post(
-        f"/api/claims/{claim_id}/sign-off", json={"handler_id": handler_id}
-    )
+def sign_off(client, name="Dana", claim_id="CLM-1001"):
+    return client.post(f"/api/claims/{claim_id}/sign-off", headers=as_(name))
 
 
 def test_start_puts_a_waiting_claim_in_progress_in_a_thread(client):
@@ -181,13 +180,15 @@ def test_sign_off_needs_a_claim_awaiting_it(client):
     assert sign_off(client).status_code == 409
 
 
-def test_sign_off_needs_a_handler_who_can(client):
+@pytest.mark.parametrize("name", ["Marcus", "Priya"])
+def test_sign_off_needs_a_handler_who_can(client, name):
     start(client)
     decide(client, payout=1250)
-    assert sign_off(client, "HND-99").status_code == 404
-    with db.engine().begin() as conn:
-        conn.execute(update(db.handlers).values(can_approve_over_limit=False))
-    assert sign_off(client, "HND-02").status_code == 403
+    before = client.get("/api/claims/CLM-1001").json()
+    refused = sign_off(client, name)
+    assert refused.status_code == 403
+    assert refused.json()["detail"].endswith("can't sign off payouts over the limit")
+    assert client.get("/api/claims/CLM-1001").json() == before
 
 
 def test_a_sign_off_tells_the_agent_once_it_is_saved(client, monkeypatch):

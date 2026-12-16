@@ -8,6 +8,7 @@ from agent import main
 from agent.tests.conftest import StubModel
 from agent.tests.test_agent import act, decision, stub
 from backend import db
+from backend.tests.sign_in import as_
 
 DISPATCH = {"n": 1, "model": "stub", "reasoning_effort": "none", "claim_ids": []}
 
@@ -66,7 +67,7 @@ def test_a_reply_with_no_usage_is_recorded_at_no_cost(api):
 def test_the_wait_for_a_sign_off_is_not_counted_as_work(api):
     main.run("CLM-1002", "t2", stub("CLM-1002", 1250, "Waiting for sign-off."))
     paused_at = datetime.now().astimezone()
-    api.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-01"})
+    api.post("/api/claims/CLM-1002/sign-off", headers=as_("Dana"))
     main.carry_on("CLM-1002", StubModel(messages=iter([])))
     before, after = rows(db.claim_work, "CLM-1002")
     assert datetime.fromisoformat(before["started_at"]) < paused_at

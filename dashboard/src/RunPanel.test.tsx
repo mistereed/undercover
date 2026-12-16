@@ -138,7 +138,10 @@ it("starts a dispatch with the N chosen", async () => {
   await vi.waitFor(() => {
     expect(fetchMock).toHaveBeenCalledWith("/api/dispatches", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer dana-token",
+      },
       body: JSON.stringify({ n: 7 }),
     });
   });

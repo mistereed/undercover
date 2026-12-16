@@ -8,6 +8,7 @@ import {
   decisionLabel,
   duration,
   money,
+  reasonFor,
   RUN_LABELS,
 } from "./format";
 import { usePolling } from "./hooks";
@@ -124,7 +125,7 @@ function StartDispatch({ running }: Readonly<{ running: boolean }>) {
     setError("");
     postJson("/api/dispatches", { n })
       .catch((e: unknown) => {
-        setError(e instanceof Error ? e.message : "The dispatch didn't start.");
+        setError(reasonFor(e, "The dispatch didn't start."));
       })
       .finally(() => {
         setSending(false);

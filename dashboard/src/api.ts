@@ -1,3 +1,5 @@
+import { accessToken } from "./auth";
+
 export type Status =
   "waiting" | "in_progress" | "awaiting_sign_off" | "decided" | "needs_handler";
 
@@ -12,10 +14,36 @@ export interface ClaimSummary {
   payout: number | null;
 }
 
-export async function getJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: ${String(response.status)}`);
+// Sends the session's access token with every request, and throws the backend's
+// reason when it refuses one.
+async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const token = await accessToken();
+  const response = await fetch(url, {
+    ...init,
+    headers: {
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!response.ok) {
+    const { detail } = (await response.json().catch(() => ({}))) as {
+      detail?: unknown;
+    };
+    throw new Error(
+      typeof detail === "string"
+        ? detail
+        : `${url}: ${String(response.status)}`,
+    );
+  }
   return (await response.json()) as T;
+}
+
+export function getJson<T>(url: string): Promise<T> {
+  return request<T>(url);
+}
+
+export function postJson<T>(url: string, body?: unknown): Promise<T> {
+  return request<T>(url, { method: "POST", body: JSON.stringify(body) });
 }
 
 export interface ClaimItem {
@@ -206,15 +234,4 @@ export interface EvaluationSummary {
 export interface EvaluationDetail extends EvaluationSummary {
   claims: EvaluationClaim[];
   model_cost: number;
-}
-
-export async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = (await response.json()) as T & { detail?: string };
-  if (!response.ok) throw new Error(data.detail ?? String(response.status));
-  return data;
 }

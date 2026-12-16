@@ -10,8 +10,9 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
+from fastapi import Depends
 from sqlalchemy import (
     Boolean,
     Column,
@@ -56,6 +57,7 @@ handlers = Table(
     Column("handler_id", Text, primary_key=True),
     Column("name", Text, nullable=False),
     Column("role", Text, nullable=False),
+    Column("email", Text, nullable=False, unique=True),
     Column("can_approve_over_limit", Boolean, nullable=False),
 )
 
@@ -230,6 +232,10 @@ def reading() -> Iterator[Connection]:
     BEGIN and COMMIT is a round trip."""
     with engine().execution_options(isolation_level="AUTOCOMMIT").connect() as conn:
         yield conn
+
+
+Conn = Annotated[Connection, Depends(session, scope="function")]
+Reader = Annotated[Connection, Depends(reading, scope="function")]
 
 
 def now() -> str:

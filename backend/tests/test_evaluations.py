@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from backend import agent_service as agent_service_module
 from backend import db, scoring
 from backend.scoring import Answer, Scored
+from backend.tests.sign_in import as_
 
 
 def evaluation(eval_set="evaluation", tiny=True, n=5):
@@ -114,9 +115,7 @@ def test_nobody_can_sign_off_a_copy(client):
     assert decide(client, copy_id, "approve", 1250).json()["status"] == (
         "awaiting_sign_off"
     )
-    response = client.post(
-        f"/api/claims/{copy_id}/sign-off", json={"handler_id": "HND-01"}
-    )
+    response = client.post(f"/api/claims/{copy_id}/sign-off", headers=as_("Dana"))
     assert response.status_code == 409
     assert response.json()["detail"] == f"{copy_id} is a copy in evaluation {run_id}"
 
@@ -239,7 +238,7 @@ def test_a_start_passes_the_set_and_n_to_the_agents_service(client, monkeypatch)
     monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:8003")
     monkeypatch.setattr(agent_service_module.httpx, "post", agent_service)
     start = {"eval_set": "held_out", "tiny": True, "n": 5}
-    response = client.post("/api/evaluations", json=start)
+    response = client.post("/api/evaluations", json=start, headers=as_("Priya"))
     assert response.status_code == 202
     assert response.json() == start
     assert sent == [("http://127.0.0.1:8003/evaluations", start)]
@@ -247,13 +246,17 @@ def test_a_start_passes_the_set_and_n_to_the_agents_service(client, monkeypatch)
 
 def test_an_evaluation_start_says_when_the_service_is_not_running(client):
     response = client.post(
-        "/api/evaluations", json={"eval_set": "evaluation", "tiny": False, "n": 25}
+        "/api/evaluations",
+        json={"eval_set": "evaluation", "tiny": False, "n": 25},
+        headers=as_("Dana"),
     )
     assert response.status_code == 503
 
 
 def test_an_evaluation_needs_one_of_our_two_sets(client):
     response = client.post(
-        "/api/evaluations", json={"eval_set": "harder", "tiny": False, "n": 3}
+        "/api/evaluations",
+        json={"eval_set": "harder", "tiny": False, "n": 3},
+        headers=as_("Dana"),
     )
     assert response.status_code == 422

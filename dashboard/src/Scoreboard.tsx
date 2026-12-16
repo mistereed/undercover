@@ -9,6 +9,7 @@ import {
   EVAL_SET_LABELS,
   money,
   percent,
+  reasonFor,
   RUN_LABELS,
   setLabel,
 } from "./format";
@@ -28,9 +29,7 @@ function StartEvaluation({ running }: Readonly<{ running: boolean }>) {
     setError("");
     postJson("/api/evaluations", { eval_set: evalSet, tiny, n })
       .catch((e: unknown) => {
-        setError(
-          e instanceof Error ? e.message : "The evaluation didn't start.",
-        );
+        setError(reasonFor(e, "The evaluation didn't start."));
       })
       .finally(() => {
         setSending(false);
