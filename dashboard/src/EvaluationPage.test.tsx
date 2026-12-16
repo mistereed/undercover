@@ -47,6 +47,27 @@ it("shows the evaluation's measures", async () => {
   expect(screen.getByText("1 min 35 s")).toBeDefined();
 });
 
+it("shows the judge's grade and two checks on each claim, and the judge's cost", async () => {
+  stubApi({ "/api/evaluations/4": evaluationDetail() });
+  render(<EvaluationPage runId="4" />);
+  const table = await screen.findByRole("table", {
+    name: "Claims in this evaluation",
+  });
+  const [head, graded, ungraded] = within(table).getAllByRole("row");
+  const cells = (row: HTMLElement) => {
+    const heads = [...head.children].map((h) => h.textContent);
+    return ["Grade", "Same grounds", "Same section"].map(
+      (name) => row.children[heads.indexOf(name)].textContent,
+    );
+  };
+  expect(cells(graded)).toEqual(["B 1.84", "Yes", "No"]);
+  expect(cells(ungraded)).toEqual(["Not graded", "–", "–"]);
+  expect(screen.getByText("1.42")).toBeDefined();
+  expect(screen.getByText("Judge's cost").nextElementSibling?.textContent).toBe(
+    "$0.0037",
+  );
+});
+
 it("says when the evaluation can't be loaded", async () => {
   stubApi({});
   render(<EvaluationPage runId="9" />);

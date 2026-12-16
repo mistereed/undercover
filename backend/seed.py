@@ -49,6 +49,7 @@ def store_labelled_sets(conn: Connection) -> None:
                     "decision": d["decision"],
                     "payout": d["payout"],
                     "reason": d["reason"],
+                    "reference": d["reference"],
                     "record": json.dumps(d),
                 }
                 for d in decisions.values()

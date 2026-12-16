@@ -22,7 +22,12 @@ const NEWER = {
     n: 25,
     status: "stopped",
   }),
-  measures: { ...MEASURES, decision_accuracy: 0.52, cost_of_mistakes: 4250.5 },
+  measures: {
+    ...MEASURES,
+    decision_accuracy: 0.52,
+    cost_of_mistakes: 4250.5,
+    grade: null,
+  },
 };
 const OLDER = { run: evaluationRun(), measures: MEASURES };
 
@@ -38,6 +43,7 @@ it("lists the evaluations newest first with every measure and its unit", async (
   );
   expect(within(newer).getByText("52%")).toBeDefined();
   expect(within(newer).getByText("$4,250.50")).toBeDefined();
+  expect(within(newer).getByText("Not graded")).toBeDefined();
   expect(
     within(older)
       .getByRole("link", { name: "Evaluation 4" })
@@ -51,6 +57,7 @@ it("lists the evaluations newest first with every measure and its unit", async (
     "80%",
     "60%",
     "90%",
+    "1.42",
     "$1,550.00",
     "$0.0123",
     "41 s",

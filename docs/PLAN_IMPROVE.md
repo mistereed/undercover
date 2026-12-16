@@ -414,16 +414,16 @@ The agent's service gains `start_round`, `decide_proposal` and `stop_round`.
 
 **Why now:** the improver's view and the rule both need the grade.
 
-- [ ] pytest, with the one Jev call replaced:
+- [x] pytest, with the one Jev call replaced:
   - the letter is the level with the highest probability, even where the rounded score would say another, such as a score of 1.6 with C most likely
   - the two checks keep their probabilities
   - the judge's cost is recorded on the run, apart from the claim agent's
-- [ ] pytest: an undecided copy gets F with no call. A call that raises or times out leaves the claim not graded, and it's left out of the average. A run with no graded claims has no grade.
-- [ ] pytest: `finish_run` on 25 copies with a stub that sleeps 1 second finishes in under 5 seconds, so the calls run in parallel. With `MODEL_NAME` set, the stub is never called.
-- [ ] pytest: Jev's address comes from `OPENROUTER_URL`, read once, and the call has `timeout_ms=10000` and no retries.
-- [ ] vitest: the Scoreboard shows the average grade beside the other measures ("Not graded" when there's none). An evaluation's page shows each claim's letter and grade, "Same grounds" and "Same section" as yes or no, and the judge's cost.
-- [ ] e2e: an evaluation finished through the API is graded by the judge stand-in, and its page shows the grades.
-- [ ] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
+- [x] pytest: an undecided copy gets F with no call. A call that raises or times out leaves the claim not graded, and it's left out of the average. A run with no graded claims has no grade.
+- [x] pytest: `finish_run` on 25 copies with a stub that sleeps 1 second finishes in under 5 seconds, so the calls run in parallel. With `MODEL_NAME` set, the stub is never called.
+- [x] pytest: Jev's address comes from `OPENROUTER_URL`, read once, and the call has `timeout_ms=10000` and no retries.
+- [x] vitest: the Scoreboard shows the average grade beside the other measures ("Not graded" when there's none). An evaluation's page shows each claim's letter and grade, "Same grounds" and "Same section" as yes or no, and the judge's cost.
+- [x] e2e: an evaluation finished through the API is graded by the judge stand-in, and its page shows the grades.
+- [x] `npm run check` is green. `docs/STATUS.md` is updated, and the phase is committed.
 
 ## Phase 5: The improver
 

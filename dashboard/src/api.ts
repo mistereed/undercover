@@ -300,6 +300,10 @@ export interface EvaluationClaim {
   handler_payout: number;
   right: boolean;
   mistake_cost: number;
+  letter: string | null;
+  grade: number | null;
+  same_grounds: number | null;
+  same_section: number | null;
   model_cost: number;
   seconds: number;
 }
@@ -312,4 +316,5 @@ export interface EvaluationSummary {
 export interface EvaluationDetail extends EvaluationSummary {
   claims: EvaluationClaim[];
   model_cost: number;
+  judge_cost: number;
 }

@@ -4,10 +4,12 @@ import {
   dateTime,
   decisionLabel,
   duration,
+  grade,
   money,
   percent,
   RUN_LABELS,
   setLabel,
+  yesOrNo,
 } from "./format";
 import { usePolling } from "./hooks";
 import { StateLabel } from "./StateLabel";
@@ -50,6 +52,12 @@ function ClaimRow({ claim }: Readonly<{ claim: EvaluationClaim }>) {
         {claim.right ? "Right" : <span className="state miss-label">Miss</span>}
       </td>
       <td className="number">{money(claim.mistake_cost)}</td>
+      <td className="number">
+        {claim.letter && <strong>{claim.letter} </strong>}
+        {grade(claim.grade)}
+      </td>
+      <td>{yesOrNo(claim.same_grounds)}</td>
+      <td>{yesOrNo(claim.same_section)}</td>
       <td className="number">{cost(claim.model_cost)}</td>
       <td className="number">{duration(claim.seconds)}</td>
     </tr>
@@ -91,8 +99,16 @@ function Evaluation({ detail }: Readonly<{ detail: EvaluationDetail }>) {
             <dd>{percent(measures.straight_through)}</dd>
           </div>
           <div>
+            <dt>Grade, 0 to 3</dt>
+            <dd>{grade(measures.grade)}</dd>
+          </div>
+          <div>
             <dt>Model cost</dt>
             <dd>{cost(detail.model_cost)}</dd>
+          </div>
+          <div>
+            <dt>Judge's cost</dt>
+            <dd>{cost(detail.judge_cost)}</dd>
           </div>
           <div>
             <dt>Per claim</dt>
@@ -118,6 +134,9 @@ function Evaluation({ detail }: Readonly<{ detail: EvaluationDetail }>) {
               <th>Agent</th>
               <th>Result</th>
               <th className="number">Mistake cost</th>
+              <th className="number">Grade</th>
+              <th>Same grounds</th>
+              <th>Same section</th>
               <th className="number">Model cost</th>
               <th className="number">Time</th>
             </tr>

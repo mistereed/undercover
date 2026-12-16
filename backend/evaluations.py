@@ -10,7 +10,7 @@ from sqlalchemy import Connection, func, select
 from backend import db, scoring
 from backend.configurations import VERSION_QUERY, Version, as_version
 from backend.db import Reader
-from backend.runs import Run, find_run, model_cost, run_seconds
+from backend.runs import Run, find_run, judge_cost, model_cost, run_seconds
 from backend.scoring import Measures, VersionScores, average_scores
 
 router = APIRouter()
@@ -28,6 +28,10 @@ class EvaluationClaim(BaseModel):
     handler_payout: float
     right: bool
     mistake_cost: float
+    letter: str | None
+    grade: float | None
+    same_grounds: float | None
+    same_section: float | None
     model_cost: float
     seconds: float
 
@@ -40,6 +44,7 @@ class EvaluationSummary(BaseModel):
 class EvaluationDetail(EvaluationSummary):
     claims: list[EvaluationClaim]
     model_cost: float
+    judge_cost: float
 
 
 def totals_by_claim(
@@ -59,7 +64,7 @@ def evaluation_claims(
     conn: Connection, run_ids: list[int]
 ) -> dict[int, list[EvaluationClaim]]:
     """Return each evaluation's claims in order, with the agent's answer beside the
-    handler's, the scores, and the model cost and time of each."""
+    handler's, the scores, the judge's grade, and the model cost and time of each."""
     costs = totals_by_claim(conn, db.model_calls.c.cost, run_ids)
     seconds = totals_by_claim(conn, db.claim_work.c.seconds, run_ids)
     query = (
@@ -74,6 +79,10 @@ def evaluation_claims(
             db.claims.c.reason,
             db.handler_decisions.c.decision.label("handler_decision"),
             db.handler_decisions.c.payout.label("handler_payout"),
+            db.grades.c.letter,
+            db.grades.c.grade,
+            db.grades.c.same_grounds,
+            db.grades.c.same_section,
         )
         .select_from(
             db.run_claims.join(db.claims)
@@ -82,6 +91,7 @@ def evaluation_claims(
                 db.handler_decisions,
                 db.handler_decisions.c.claim_id == db.claims.c.source_claim_id,
             )
+            .outerjoin(db.grades, db.grades.c.claim_id == db.claims.c.claim_id)
         )
         .where(db.run_claims.c.run_id.in_(run_ids))
         .order_by(db.run_claims.c.run_id, db.run_claims.c.position)
@@ -111,7 +121,7 @@ def evaluation_measures(run: Run, claims: list[EvaluationClaim]) -> Measures:
                 handler=scoring.Answer(c.handler_decision, c.handler_payout),
                 model_cost=c.model_cost,
                 seconds=c.seconds,
-                grade=None,
+                grade=c.grade,
             )
             for c in claims
         ],
@@ -197,4 +207,5 @@ def get_evaluation(run_id: int, conn: Reader) -> EvaluationDetail:
         claims=claims,
         measures=evaluation_measures(run, claims),
         model_cost=model_cost(conn, run_id),
+        judge_cost=judge_cost(conn, run_id),
     )

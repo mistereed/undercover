@@ -115,6 +115,12 @@ export function grade(score: number | null): string {
   return score === null ? "Not graded" : score.toFixed(2);
 }
 
+// The judge's check on an explanation, kept as how likely it is to be true.
+export function yesOrNo(likelihood: number | null): string {
+  if (likelihood === null) return "–";
+  return likelihood >= 0.5 ? "Yes" : "No";
+}
+
 export function percent(share: number): string {
   return `${String(Math.round(share * 100))}%`;
 }

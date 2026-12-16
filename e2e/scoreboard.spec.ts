@@ -74,6 +74,8 @@ test("an evaluation shows on the scoreboard with its measures and opens to its c
   await expect(row).toContainText("Finished");
   await expect(row).toContainText("40%");
   await expect(row).toContainText("$1,350.00");
+  // (1.9 + 0.2) / 5, with the three undecided at 0
+  await expect(row).toContainText("0.42");
 
   await row.getByRole("link", { name: `Evaluation ${id}` }).click();
   const claims = page.getByRole("table", { name: "Claims in this evaluation" });
@@ -82,6 +84,14 @@ test("an evaluation shows on the scoreboard with its measures and opens to its c
   await expect(miss).toContainText("Miss");
   await expect(miss).toContainText("Declined");
   await expect(miss).toContainText("Approved, $1,250.00");
+
+  // The judge's stand-in gives a B for the handler's decision, and an F otherwise.
+  const hit = claims.getByRole("row", { name: new RegExp(`CLM-1007-E${id}`) });
+  await expect(hit).toContainText("B 1.90");
+  await expect(hit).toContainText("YesNo");
+  await expect(miss).toContainText("F 0.20");
+  await expect(page.getByText("Judge's cost")).toBeVisible();
+  await expect(page.getByText("$0.0008")).toBeVisible();
 
   await miss.getByRole("link", { name: `CLM-1015-E${id}` }).click();
   await expect(page.getByText(/This is a copy of a claim in/)).toBeVisible();

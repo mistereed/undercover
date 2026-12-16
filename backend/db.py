@@ -191,7 +191,20 @@ handler_decisions = Table(
     Column("decision", Text, nullable=False),
     Column("payout", Float, nullable=False),
     Column("reason", Text, nullable=False),
+    Column("reference", Text, nullable=False),
     Column("record", Text, nullable=False),
+)
+
+grades = Table(
+    "grades",
+    metadata,
+    Column("claim_id", Text, ForeignKey("claims.claim_id"), primary_key=True),
+    Column("run_id", Integer, ForeignKey("runs.run_id"), nullable=False),
+    Column("grade", Float, nullable=False),
+    Column("letter", Text, nullable=False),
+    Column("same_grounds", Float, nullable=False),
+    Column("same_section", Float, nullable=False),
+    Column("cost", Float, nullable=False),
 )
 
 model_calls = Table(

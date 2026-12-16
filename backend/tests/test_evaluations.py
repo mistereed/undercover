@@ -195,6 +195,10 @@ def test_an_evaluation_records_each_claims_answer_cost_and_time(client):
         "handler_payout": 50.0,
         "right": True,
         "mistake_cost": 0.0,
+        "letter": None,
+        "grade": None,
+        "same_grounds": None,
+        "same_section": None,
         "model_cost": 0.02,
         "seconds": 7.0,
     }

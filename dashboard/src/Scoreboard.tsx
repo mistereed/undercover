@@ -7,6 +7,7 @@ import {
   dateTime,
   duration,
   EVAL_SET_LABELS,
+  grade,
   money,
   percent,
   reasonFor,
@@ -108,6 +109,7 @@ function Evaluations({
           <th className="number">Accuracy</th>
           <th className="number">Cost of mistakes</th>
           <th className="number">Straight through</th>
+          <th className="number">Grade, 0 to 3</th>
           <th className="number">Model cost per claim</th>
           <th className="number">Time per claim</th>
           <th className="number">Run time</th>
@@ -138,6 +140,7 @@ function Evaluations({
             <td className="number">{percent(measures.accuracy)}</td>
             <td className="number">{money(measures.cost_of_mistakes)}</td>
             <td className="number">{percent(measures.straight_through)}</td>
+            <td className="number">{grade(measures.grade)}</td>
             <td className="number">{cost(measures.model_cost_per_claim)}</td>
             <td className="number">{duration(measures.seconds_per_claim)}</td>
             <td className="number">{duration(measures.seconds)}</td>

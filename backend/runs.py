@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import Connection, func, insert, select, update
 
-from backend import agent_service, db
+from backend import agent_service, db, judge
 from backend.auth import SignedIn
 from backend.claims import find_claim
 from backend.configurations import Version, current_version
@@ -119,6 +119,14 @@ def find_run(conn: Connection, run_id: int) -> Run:
     return Run(**row, claim_ids=list(claim_ids))
 
 
+def find_running(conn: Connection, run_id: int) -> Run:
+    """Return a run that is running, or raise 404 or 409."""
+    run = find_run(conn, run_id)
+    if run.status != "running":
+        raise HTTPException(409, f"Run {run_id} isn't running")
+    return run
+
+
 def open_run(conn: Connection, version: Version, **values: Any) -> int:
     """Record a new run as running, on a version of the claim agent's configuration,
     and return its id."""
@@ -201,17 +209,77 @@ def open_evaluation(new: NewEvaluation, conn: Conn) -> Run:
     return find_run(conn, run_id)
 
 
-@router.post("/api/runs/{run_id}/finish", operation_id="finish_run")
-def finish_run(run_id: int, conn: Conn) -> Run:
-    """Mark a dispatch or evaluation finished once its claims are worked."""
-    if find_run(conn, run_id).status != "running":
-        raise HTTPException(409, f"Run {run_id} isn't running")
-    conn.execute(
-        update(db.runs)
-        .where(db.runs.c.run_id == run_id)
-        .values(status="finished", finished_at=db.now())
+def explanations(conn: Connection, run_id: int) -> dict[str, judge.Explanation]:
+    """Return each of an evaluation's claims with the handler's reason beside the
+    agent's, for the judge."""
+    query = (
+        select(
+            db.claims.c.claim_id,
+            db.claims.c.decision,
+            db.claims.c.reason,
+            db.claims.c.policy_section,
+            db.handler_decisions.c.decision.label("handler_decision"),
+            db.handler_decisions.c.reason.label("handler_reason"),
+            db.handler_decisions.c.reference,
+        )
+        .select_from(
+            db.run_claims.join(db.claims).join(
+                db.handler_decisions,
+                db.handler_decisions.c.claim_id == db.claims.c.source_claim_id,
+            )
+        )
+        .where(db.run_claims.c.run_id == run_id)
     )
-    return find_run(conn, run_id)
+    return {
+        row.claim_id: judge.Explanation(
+            handler=judge.HandlerReason(
+                decision=row.handler_decision,
+                reason=row.handler_reason,
+                reference=row.reference,
+            ),
+            agent=judge.AgentReason(
+                decision=row.decision, reason=row.reason, section=row.policy_section
+            )
+            if row.decision
+            else None,
+        )
+        for row in conn.execute(query)
+    }
+
+
+def judge_cost(conn: Connection, run_id: int) -> float:
+    """Return what the judge's calls for a run cost."""
+    total = conn.execute(
+        select(func.sum(db.grades.c.cost)).where(db.grades.c.run_id == run_id)
+    ).scalar()
+    return total or 0.0
+
+
+@router.post("/api/runs/{run_id}/finish", operation_id="finish_run")
+def finish_run(run_id: int) -> Run:
+    """Mark a dispatch or evaluation finished once its claims are worked, and an
+    evaluation's are graded. No connection is held while the judge grades."""
+    with db.engine().begin() as conn:
+        run = find_running(conn, run_id)
+        worked_at = db.now()
+        to_grade = explanations(conn, run_id) if run.kind == "evaluation" else {}
+    grades = judge.grade_all(to_grade)
+    with db.engine().begin() as conn:
+        find_running(conn, run_id)
+        if grades:
+            conn.execute(
+                insert(db.grades),
+                [
+                    {"claim_id": claim_id, "run_id": run_id, **grade.model_dump()}
+                    for claim_id, grade in grades.items()
+                ],
+            )
+        conn.execute(
+            update(db.runs)
+            .where(db.runs.c.run_id == run_id)
+            .values(status="finished", finished_at=worked_at)
+        )
+        return find_run(conn, run_id)
 
 
 def run_claims(conn: Connection, run_id: int) -> list[RunClaim]:
